@@ -1,0 +1,1836 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#04070d" />
+  <title>GROK QUANT WHALE DESK — Mobile Cyber Terminal</title>
+  <style>
+    :root {
+      --bg: #04070d;
+      --panel: #090f1d;
+      --panel-2: #0f172a;
+      --border: rgba(56, 189, 248, 0.22);
+      --border-soft: rgba(148, 163, 184, 0.14);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --cyan: #22d3ee;
+      --purple: #a855f7;
+      --green: #10b981;
+      --red: #f43f5e;
+      --amber: #f59e0b;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, "Noto Sans Arabic", sans-serif;
+      background:
+        radial-gradient(circle at 50% 0%, rgba(34, 211, 238, 0.14), transparent 45%),
+        radial-gradient(circle at 80% 35%, rgba(168, 85, 247, 0.12), transparent 45%),
+        var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding-bottom: 42px;
+    }
+
+    .hud-top {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      backdrop-filter: blur(16px);
+      background: rgba(4, 7, 13, 0.88);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .hud-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .logo-badge {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-weight: 800;
+      font-size: 13px;
+    }
+
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--cyan);
+      box-shadow: 0 0 10px var(--cyan);
+      animation: pulse 1.6s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.85); }
+    }
+
+    .status-chip {
+      font-size: 10px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(34, 211, 238, 0.08);
+      color: var(--cyan);
+      cursor: pointer;
+    }
+
+    .kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .kpi-box {
+      background: var(--panel);
+      border: 1px solid var(--border-soft);
+      border-radius: 10px;
+      padding: 6px 8px;
+      text-align: center;
+    }
+
+    .kpi-box span {
+      display: block;
+      font-size: 10px;
+      color: var(--muted);
+    }
+
+    .kpi-box strong {
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .btn {
+      font-family: inherit;
+      border: 1px solid var(--border-soft);
+      background: var(--panel-2);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 7px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-cyan {
+      background: rgba(34, 211, 238, 0.16);
+      border-color: rgba(34, 211, 238, 0.5);
+      color: #cffafe;
+    }
+
+    .btn-green {
+      background: rgba(16, 185, 129, 0.18);
+      border-color: rgba(16, 185, 129, 0.5);
+      color: #6ee7b7;
+    }
+
+    .btn-red {
+      background: rgba(244, 63, 94, 0.18);
+      border-color: rgba(244, 63, 94, 0.5);
+      color: #fda4af;
+    }
+
+    .btn-grad {
+      background: linear-gradient(135deg, #0891b2, #7e22ce);
+      border: none;
+      color: #fff;
+    }
+
+    .wrap {
+      max-width: 640px;
+      margin: 0 auto;
+      padding: 10px 12px;
+      display: grid;
+      gap: 10px;
+    }
+
+    .card {
+      background: linear-gradient(180deg, rgba(15, 23, 42, 0.85), rgba(9, 15, 29, 0.96));
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .coins-scroll {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+    }
+
+    .coin-pill {
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      background: var(--panel);
+      border: 1px solid var(--border-soft);
+      color: var(--muted);
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .coin-pill.active {
+      background: rgba(34, 211, 238, 0.16);
+      border-color: var(--cyan);
+      color: #fff;
+    }
+
+    /* 3-Column Quant + Whale Matrix */
+    .quant-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .q-metric {
+      background: rgba(4, 7, 13, 0.68);
+      border: 1px solid var(--border-soft);
+      border-radius: 12px;
+      padding: 8px 8px;
+    }
+
+    .q-metric .lbl {
+      font-size: 10px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .q-metric .val {
+      font-size: 15px;
+      font-weight: 800;
+      margin-top: 4px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .meter-bar {
+      height: 5px;
+      background: #1e293b;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 6px;
+    }
+
+    .meter-fill {
+      height: 100%;
+      width: 50%;
+      background: var(--cyan);
+      transition: width 0.25s ease, background 0.25s ease;
+    }
+
+    .whale-strip {
+      margin-top: 8px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: rgba(4, 7, 13, 0.55);
+      border: 1px solid var(--border-soft);
+      border-radius: 10px;
+      padding: 7px 8px;
+      font-size: 11px;
+      text-align: center;
+    }
+
+    .whale-strip span {
+      display: block;
+      font-size: 10px;
+      color: var(--muted);
+    }
+
+    .verdict-banner {
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: rgba(34, 211, 238, 0.08);
+      border: 1px solid rgba(34, 211, 238, 0.25);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+    }
+
+    /* Range Bar (Support / Resistance Position) */
+    .range-box {
+      margin-top: 8px;
+      background: rgba(4, 7, 13, 0.65);
+      border: 1px solid var(--border-soft);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 11px;
+    }
+
+    .range-track {
+      position: relative;
+      height: 6px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, rgba(16, 185, 129, 0.45), rgba(34, 211, 238, 0.35), rgba(244, 63, 94, 0.45));
+      margin: 7px 0 4px;
+    }
+
+    .range-ball {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #facc15;
+      box-shadow: 0 0 10px #facc15;
+      transform: translate(-50%, -50%);
+      transition: left 0.3s ease;
+    }
+
+    /* Neural Swarm Canvas */
+    .swarm-box {
+      position: relative;
+      border-radius: 14px;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 50%, rgba(168, 85, 247, 0.14), rgba(4, 7, 13, 0.95) 75%);
+      border: 1px solid var(--border-soft);
+    }
+
+    #swarmCanvas {
+      width: 100%;
+      height: 220px;
+      display: block;
+    }
+
+    .agents-chips {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .agent-chip {
+      background: rgba(4, 7, 13, 0.7);
+      border: 1px solid var(--border-soft);
+      border-radius: 10px;
+      padding: 6px 7px;
+      font-size: 10px;
+      text-align: center;
+      cursor: pointer;
+    }
+
+    .agent-chip.active {
+      border-color: var(--cyan);
+      box-shadow: 0 0 12px rgba(34, 211, 238, 0.2);
+    }
+
+    .agent-chip strong {
+      display: block;
+      font-size: 11px;
+      margin-bottom: 2px;
+    }
+
+    .agent-detail {
+      margin-top: 8px;
+      font-size: 11px;
+      color: var(--muted);
+      background: rgba(4, 7, 13, 0.6);
+      border: 1px solid var(--border-soft);
+      border-radius: 10px;
+      padding: 8px 10px;
+    }
+
+    /* The Tape */
+    .tape-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 6px;
+    }
+
+    .live-price {
+      font-size: 21px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: #fff;
+    }
+
+    #tapeCanvas {
+      width: 100%;
+      height: 210px;
+      border-radius: 12px;
+      background: #050912;
+      border: 1px solid var(--border-soft);
+      display: block;
+    }
+
+    .ob-bar-wrap {
+      margin-top: 8px;
+      background: rgba(4, 7, 13, 0.65);
+      border: 1px solid var(--border-soft);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 11px;
+    }
+
+    .ob-labels {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 4px;
+      font-weight: 700;
+    }
+
+    .ob-track {
+      height: 7px;
+      border-radius: 999px;
+      background: var(--red);
+      overflow: hidden;
+      display: flex;
+    }
+
+    .ob-bid {
+      height: 100%;
+      background: var(--green);
+      width: 54%;
+      transition: width 0.3s ease;
+    }
+
+    .trade-btns {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .params-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .field {
+      background: rgba(4, 7, 13, 0.7);
+      border: 1px solid var(--border-soft);
+      border-radius: 10px;
+      padding: 7px 10px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 10px;
+      color: var(--muted);
+      margin-bottom: 3px;
+    }
+
+    .field input {
+      width: 100%;
+      background: transparent;
+      border: none;
+      color: #fff;
+      font-size: 13px;
+      font-weight: 700;
+      outline: none;
+    }
+
+    .list-box {
+      display: grid;
+      gap: 7px;
+      max-height: 220px;
+      overflow-y: auto;
+    }
+
+    .row-item {
+      background: rgba(4, 7, 13, 0.7);
+      border: 1px solid var(--border-soft);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .up { color: var(--green); }
+    .down { color: var(--red); }
+    .cyan { color: var(--cyan); }
+    .amber { color: var(--amber); }
+    .muted { color: var(--muted); font-size: 11px; }
+
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.78);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 60;
+    }
+
+    .modal-bg.open { display: flex; }
+
+    .modal-card {
+      width: 100%;
+      max-width: 380px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+    }
+
+    .presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 10px 0 12px;
+    }
+  </style>
+</head>
+<body>
+  <header class="hud-top">
+    <div class="hud-row">
+      <div class="logo-badge">
+        <span class="pulse-dot"></span>
+        <span>GROK WHALE</span>
+        <span id="cloudBadge" class="status-chip" onclick="openCloudModal()">☁️ وضع محلي</span>
+      </div>
+      <div style="display:flex; gap:6px;">
+        <button id="botBtn" class="btn btn-green" onclick="toggleBot()">تشغيل البوت</button>
+        <button class="btn btn-red" onclick="killSwitch()">طوارئ</button>
+      </div>
+    </div>
+    <div class="kpi-strip">
+      <div class="kpi-box" onclick="openBalanceModal()" style="cursor:pointer;">
+        <span>الرصيد</span>
+        <strong id="balVal" class="up">$100.00</strong>
+      </div>
+      <div class="kpi-box">
+        <span>صافي الربح/الخسارة</span>
+        <strong id="pnlVal">$0.00</strong>
+      </div>
+      <div class="kpi-box">
+        <span>الصفقات / الفوز</span>
+        <strong id="statsVal" class="cyan">0 | 0%</strong>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- Cloud Connection Strip -->
+    <section class="card" style="padding:10px 12px;">
+      <div class="hud-row">
+        <div>
+          <strong style="font-size:12px;">ربط السيرفر السحابي 24/7 (Render)</strong>
+          <div id="cloudDesc" class="muted">يعمل محلياً الآن — اضغط لربط رابط السيرفر السحابي</div>
+        </div>
+        <button class="btn btn-cyan" onclick="openCloudModal()">⚙️ ربط السيرفر</button>
+      </div>
+    </section>
+
+    <!-- Pairs & Mode -->
+    <section class="card">
+      <div class="card-head">
+        <span>الأزواج النشطة ونمط المسح</span>
+        <button id="modeBtn" class="btn btn-cyan" onclick="toggleMode()">🎯 وضع التركيز (1)</button>
+      </div>
+      <div id="coinsBar" class="coins-scroll"></div>
+    </section>
+
+    <!-- Whale Radar + 30s Momentum + Semivariance Skew -->
+    <section class="card">
+      <div class="card-head">
+        <span>🐋 رادار الحيتان والمحرك الكمي</span>
+        <span id="whaleStatusTag" class="cyan" style="font-size:11px;">سيولة متوازنة</span>
+      </div>
+      <div class="quant-grid-3">
+        <div class="q-metric">
+          <div class="lbl"><span>زخم 30ث</span></div>
+          <div id="momVal" class="val">+0.00%</div>
+          <div class="meter-bar"><div id="momBar" class="meter-fill"></div></div>
+        </div>
+        <div class="q-metric">
+          <div class="lbl"><span>انحراف Skew</span></div>
+          <div id="skewVal" class="val">+0.00</div>
+          <div class="meter-bar"><div id="skewBar" class="meter-fill"></div></div>
+        </div>
+        <div class="q-metric">
+          <div class="lbl"><span>بصمة الحيتان</span></div>
+          <div id="whaleScoreVal" class="val cyan">0</div>
+          <div class="meter-bar"><div id="whaleBar" class="meter-fill"></div></div>
+        </div>
+      </div>
+
+      <div class="whale-strip">
+        <div><span>تدفّق الشراء (Taker)</span><strong id="buyVolTxt" class="up">$0</strong></div>
+        <div><span>تدفّق البيع (Taker)</span><strong id="sellVolTxt" class="down">$0</strong></div>
+        <div><span>أكبر صفقة حوت</span><strong id="largestWhaleTxt" class="amber">$0</strong></div>
+      </div>
+
+      <div class="verdict-banner">
+        <span>توافق الإشارة والثقة: <strong id="confScore" class="cyan">50%</strong></span>
+        <strong id="signalVerdict" class="muted">انتظار توافق الحيتان والزخم</strong>
+      </div>
+    </section>
+
+    <!-- THE SWARM Neural Network -->
+    <section class="card">
+      <div class="card-head">
+        <span>THE SWARM — الشبكة العصبية للوكلاء</span>
+        <span class="cyan" style="font-size:11px;">6 وكلاء نشطين</span>
+      </div>
+      <div class="swarm-box">
+        <canvas id="swarmCanvas" width="600" height="220"></canvas>
+      </div>
+      <div class="agents-chips" id="agentsChips"></div>
+      <div id="agentDetail" class="agent-detail">
+        <strong>WHALE (رادار الحيتان):</strong> يلتقط الصفقات السوقية الضخمة واختلال جدران السيولة في دفتر الأوامر.
+      </div>
+    </section>
+
+    <!-- THE TAPE Chart & Support/Resistance Ball -->
+    <section class="card">
+      <div class="tape-header">
+        <div>
+          <strong id="symTitle" style="font-size:15px;">BTC/USDT</strong>
+          <span id="srcLabel" class="muted">• بث البيانات</span>
+        </div>
+        <div id="priceDisplay" class="live-price">$92,450.00</div>
+      </div>
+      <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--muted); margin-bottom:6px;">
+        <span>تباين الصعود σ⁺: <strong id="upVarTxt" class="up">0.00</strong> | الهبوط σ⁻: <strong id="dnVarTxt" class="down">0.00</strong></span>
+        <span id="hiLoTxt">H/L: —</span>
+      </div>
+      <canvas id="tapeCanvas" width="640" height="210"></canvas>
+
+      <!-- Support/Resistance Position Indicator -->
+      <div class="range-box">
+        <div style="display:flex; justify-content:space-between; font-weight:700;">
+          <span class="up">دعم النطاق (S)</span>
+          <span id="rangePosTxt" class="amber">منتصف الموجة 50%</span>
+          <span class="down">مقاومة النطاق (R)</span>
+        </div>
+        <div class="range-track">
+          <div id="rangeBall" class="range-ball"></div>
+        </div>
+      </div>
+
+      <div class="ob-bar-wrap">
+        <div class="ob-labels">
+          <span class="up">جدار الشراء (BID) <span id="bidPctTxt">54%</span></span>
+          <span class="down"><span id="askPctTxt">46%</span> جدار البيع (ASK)</span>
+        </div>
+        <div class="ob-track">
+          <div id="obBidFill" class="ob-bid"></div>
+        </div>
+      </div>
+
+      <div class="trade-btns">
+        <button class="btn btn-green" onclick="manualOrder('LONG')">شراء فوري LONG ▲</button>
+        <button class="btn btn-red" onclick="manualOrder('SHORT')">بيع فوري SHORT ▼</button>
+      </div>
+    </section>
+
+    <!-- Strategy & Risk Controls -->
+    <section class="card">
+      <div class="card-head">
+        <span>إعدادات المخاطر والفلترة الكمية</span>
+        <span class="muted">حفظ تلقائي</span>
+      </div>
+      <div class="params-grid">
+        <div class="field">
+          <label>حجم الصفقة من الرصيد (%)</label>
+          <input id="inSize" type="number" min="5" max="90" value="20" onchange="updateParams()" />
+        </div>
+        <div class="field">
+          <label>حد الثقة المطلوب (50 - 95)</label>
+          <input id="inConf" type="number" min="50" max="95" value="65" onchange="updateParams()" />
+        </div>
+        <div class="field">
+          <label>وقف الخسارة SL (%)</label>
+          <input id="inSl" type="number" min="0.1" max="15" step="0.1" value="0.8" onchange="updateParams()" />
+        </div>
+        <div class="field">
+          <label>جني الأرباح TP (%)</label>
+          <input id="inTp" type="number" min="0.2" max="30" step="0.1" value="1.6" onchange="updateParams()" />
+        </div>
+      </div>
+    </section>
+
+    <!-- Open Positions -->
+    <section class="card">
+      <div class="card-head">
+        <span>الصفقات النشطة (<span id="openCnt">0</span>)</span>
+      </div>
+      <div id="posBox" class="list-box">
+        <div class="muted">لا توجد صفقات مفتوحة حالياً.</div>
+      </div>
+    </section>
+
+    <!-- Closed Trades Journal & CSV Export -->
+    <section class="card">
+      <div class="card-head">
+        <span>سجل الصفقات المنظم (<span id="histCnt">0</span>)</span>
+        <button class="btn btn-cyan" onclick="exportTradesCSV()">⬇️ تصدير CSV</button>
+      </div>
+      <div id="summaryBox" class="whale-strip" style="margin-top:0; margin-bottom:8px;">
+        <div><span>متوسط الربح</span><strong id="avgWinTxt" class="up">$0.00</strong></div>
+        <div><span>متوسط الخسارة</span><strong id="avgLossTxt" class="down">$0.00</strong></div>
+        <div><span>أفضل عملة</span><strong id="bestCoinTxt" class="cyan">—</strong></div>
+      </div>
+      <div id="histBox" class="list-box">
+        <div class="muted">ستظهر هنا الصفقات المغلقة مع سعر الدخول والخروج وصافي الربح/الخسارة.</div>
+      </div>
+    </section>
+
+    <!-- Agent Swarm Feed / Logs -->
+    <section class="card">
+      <div class="card-head">
+        <span>بث الوكلاء ورادار الحيتان</span>
+        <div style="display:flex; gap:6px;">
+          <button class="btn" onclick="resetAll()">إعادة ضبط</button>
+          <button class="btn" onclick="clearLogs()">مسح</button>
+        </div>
+      </div>
+      <div id="logBox" class="list-box"></div>
+    </section>
+  </main>
+
+  <!-- Cloud Server Modal -->
+  <div id="cloudModal" class="modal-bg" onclick="if(event.target===this) closeCloudModal()">
+    <div class="modal-card">
+      <h3 style="margin:0 0 6px; font-size:15px;">ربط السيرفر السحابي 24/7</h3>
+      <p class="muted" style="margin:0 0 10px;">
+        الصق رابط خدمة Render الخاصة بك (مثل <code>https://ali200.onrender.com</code>) لتعرض الواجهة إشارات الحيتان والصفقات الحية وتتحكم بها مباشرة:
+      </p>
+      <div class="field" style="margin-bottom:10px;">
+        <label>رابط السيرفر السحابي (اتركه فارغاً للوضع المحلي)</label>
+        <input id="cloudUrlInput" type="url" placeholder="https://your-app.onrender.com" dir="ltr" />
+      </div>
+      <div id="cloudTestStatus" class="muted" style="margin-bottom:10px;"></div>
+      <div style="display:flex; justify-content:space-between; gap:8px;">
+        <button class="btn btn-red" onclick="disconnectCloud()">فصل السحابة</button>
+        <div style="display:flex; gap:8px;">
+          <button class="btn" onclick="closeCloudModal()">إغلاق</button>
+          <button class="btn btn-grad" onclick="saveCloudUrl()">اتصال وحفظ</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Balance Modal -->
+  <div id="balModal" class="modal-bg" onclick="if(event.target===this) closeBalanceModal()">
+    <div class="modal-card">
+      <h3 style="margin:0 0 6px; font-size:15px;">تعديل رصيد المحفظة الافتراضية</h3>
+      <p class="muted" style="margin:0;">اختر مبلغاً سريعاً أو اكتب الرصيد المطلوب:</p>
+      <div class="presets">
+        <button class="btn" onclick="setPreset(100)">$100</button>
+        <button class="btn" onclick="setPreset(500)">$500</button>
+        <button class="btn" onclick="setPreset(1000)">$1,000</button>
+        <button class="btn" onclick="setPreset(5000)">$5,000</button>
+        <button class="btn" onclick="setPreset(10000)">$10,000</button>
+      </div>
+      <div class="field" style="margin-bottom:12px;">
+        <label>الرصيد ($)</label>
+        <input id="balInput" type="number" min="1" step="0.01" value="100" />
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button class="btn" onclick="closeBalanceModal()">إلغاء</button>
+        <button class="btn btn-grad" onclick="saveBalance()">حفظ وتطبيق</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "grok_quant_whale_mobile_v3";
+    const SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "AVAXUSDT", "XRPUSDT", "DOGEUSDT", "SUIUSDT"];
+    const LABELS = {
+      BTCUSDT: "BTC/USDT",
+      ETHUSDT: "ETH/USDT",
+      SOLUSDT: "SOL/USDT",
+      AVAXUSDT: "AVAX/USDT",
+      XRPUSDT: "XRP/USDT",
+      DOGEUSDT: "DOGE/USDT",
+      SUIUSDT: "SUI/USDT"
+    };
+    const BASE_PRICES = {
+      BTCUSDT: 92450,
+      ETHUSDT: 3320,
+      SOLUSDT: 214,
+      AVAXUSDT: 42.5,
+      XRPUSDT: 2.45,
+      DOGEUSDT: 0.41,
+      SUIUSDT: 4.25
+    };
+
+    const AGENT_LIST = [
+      { id: "WHALE", name: "WHALE", role: "رادار الحيتان", color: "#facc15", desc: "يلتقط الصفقات السوقية الضخمة واختلال جدران السيولة في دفتر الأوامر." },
+      { id: "SPOTTER", name: "SPOTTER", role: "راصد 30ث", color: "#22d3ee", desc: "يقارن السعر الحالي بالسعر قبل 30 ثانية لتحديد اتجاه الموجة اللحظية." },
+      { id: "SKEW", name: "SKEW", role: "التباين النصفي", color: "#a855f7", desc: "يفصل تباين العوائد الموجبة عن السالبة لقياس أي اتجاه يسيطر على التقلبات." },
+      { id: "KELLY", name: "KELLY", role: "حجم المركز", color: "#10b981", desc: "يضبط حجم الصفقة وفق نسبة المخاطرة والثقة المتحققة في الإشارة." },
+      { id: "EXEC", name: "EXEC", role: "منفذ الأوامر", color: "#38bdf8", desc: "ينفذ أوامر الشراء أو البيع فور تطابق سيولة الحيتان مع الزخم والانحراف." },
+      { id: "CLOSER", name: "CLOSER", role: "جني/وقف", color: "#f43f5e", desc: "يراقب الصفقات المفتوحة ويغلقها تلقائياً عند أهداف TP أو وقف الخسارة SL." }
+    ];
+
+    const state = {
+      cloudUrl: "",
+      cloudOnline: false,
+      balance: 100.0,
+      initialBalance: 100.0,
+      botRunning: false,
+      mode: "focus",
+      activeSymbol: "BTCUSDT",
+      selectedAgent: "WHALE",
+      prices: { ...BASE_PRICES },
+      ticks: Object.fromEntries(SYMBOLS.map(s => [s, []])),
+      whaleSignals: {},
+      cloudMetrics: {},
+      positions: [],
+      tradeHistory: [],
+      logs: [],
+      wins: 0,
+      totalClosed: 0,
+      params: { sizePct: 20, conf: 65, sl: 0.8, tp: 1.6 },
+      lastTradeAt: 0,
+      liveMode: false,
+      ws: null,
+      pulseWave: 0
+    };
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          cloudUrl: state.cloudUrl,
+          balance: state.balance,
+          initialBalance: state.initialBalance,
+          mode: state.mode,
+          activeSymbol: state.activeSymbol,
+          positions: state.positions,
+          tradeHistory: state.tradeHistory.slice(0, 150),
+          logs: state.logs.slice(0, 45),
+          wins: state.wins,
+          totalClosed: state.totalClosed,
+          params: state.params
+        }));
+      } catch (e) {}
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return false;
+        const d = JSON.parse(raw);
+        if (typeof d.cloudUrl === "string") state.cloudUrl = d.cloudUrl.trim().replace(/\/+$/, "");
+        if (typeof d.balance === "number" && d.balance > 0) state.balance = d.balance;
+        if (typeof d.initialBalance === "number" && d.initialBalance > 0) state.initialBalance = d.initialBalance;
+        if (d.mode === "focus" || d.mode === "multi") state.mode = d.mode;
+        if (SYMBOLS.includes(d.activeSymbol)) state.activeSymbol = d.activeSymbol;
+        if (Array.isArray(d.positions)) state.positions = d.positions;
+      if (Array.isArray(d.tradeHistory)) state.tradeHistory = d.tradeHistory;
+        if (Array.isArray(d.tradeHistory)) state.tradeHistory = d.tradeHistory;
+        if (Array.isArray(d.logs)) state.logs = d.logs;
+        if (typeof d.wins === "number") state.wins = d.wins;
+        if (typeof d.totalClosed === "number") state.totalClosed = d.totalClosed;
+        if (d.params) {
+          state.params = {
+            sizePct: Number(d.params.sizePct) || 20,
+            conf: Number(d.params.conf) || 65,
+            sl: Number(d.params.sl) || 0.8,
+            tp: Number(d.params.tp) || 1.6
+          };
+        }
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function updateCloudBadge() {
+      const badge = document.getElementById("cloudBadge");
+      const desc = document.getElementById("cloudDesc");
+      if (state.cloudUrl && state.cloudOnline) {
+        badge.textContent = "🟢 سحابة 24/7 متصلة";
+        badge.style.color = "#6ee7b7";
+        badge.style.borderColor = "rgba(16,185,129,0.5)";
+        desc.textContent = "متصل بالسيرفر السحابي: " + state.cloudUrl;
+      } else if (state.cloudUrl) {
+        badge.textContent = "🟡 سحابة (إعادة اتصال)";
+        badge.style.color = "#fcd34d";
+        desc.textContent = "جاري الاتصال بـ: " + state.cloudUrl;
+      } else {
+        badge.textContent = "☁️ وضع محلي";
+        badge.style.color = "var(--cyan)";
+        desc.textContent = "يعمل محلياً الآن — اضغط لربط رابط السيرفر السحابي";
+      }
+    }
+
+    function openCloudModal() {
+      document.getElementById("cloudUrlInput").value = state.cloudUrl;
+      document.getElementById("cloudTestStatus").textContent = "";
+      document.getElementById("cloudModal").classList.add("open");
+    }
+
+    function closeCloudModal() {
+      document.getElementById("cloudModal").classList.remove("open");
+    }
+
+    async function saveCloudUrl() {
+      const raw = document.getElementById("cloudUrlInput").value.trim().replace(/\/+$/, "");
+      const statusEl = document.getElementById("cloudTestStatus");
+      if (!raw) {
+        disconnectCloud();
+        closeCloudModal();
+        return;
+      }
+      statusEl.textContent = "جاري اختبار الاتصال بالسيرفر...";
+      try {
+        const res = await fetch(raw + "/api/state");
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        state.cloudUrl = raw;
+        state.cloudOnline = true;
+        saveState();
+        applyCloudSnapshot(data);
+        updateCloudBadge();
+        statusEl.textContent = "تم الاتصال بنجاح!";
+        setTimeout(closeCloudModal, 450);
+      } catch (err) {
+        statusEl.textContent = "تعذّر الوصول للرابط. تأكد أن السيرفر يعمل على Render وأن الرابط يبدأ بـ https://";
+      }
+    }
+
+    function disconnectCloud() {
+      state.cloudUrl = "";
+      state.cloudOnline = false;
+      saveState();
+      updateCloudBadge();
+      addLog("SYSTEM", "تم العودة إلى وضع المحاكاة المحلي على الجوال");
+    }
+
+    function applyCloudSnapshot(d) {
+      if (typeof d.balance === "number") state.balance = d.balance;
+      if (typeof d.initialBalance === "number") state.initialBalance = d.initialBalance;
+      if (typeof d.botRunning === "boolean") state.botRunning = d.botRunning;
+      if (d.mode) state.mode = d.mode;
+      if (d.prices) {
+        for (const sym of SYMBOLS) {
+          if (typeof d.prices[sym] === "number" && d.prices[sym] > 0) {
+            state.prices[sym] = d.prices[sym];
+            const arr = state.ticks[sym];
+            if (!arr.length || arr[arr.length - 1].p !== d.prices[sym]) {
+              arr.push({ p: d.prices[sym], t: Date.now() });
+              if (arr.length > 90) arr.shift();
+            }
+          }
+        }
+      }
+      if (d.metrics) state.cloudMetrics = d.metrics;
+      if (d.whaleSignals) state.whaleSignals = d.whaleSignals;
+      if (Array.isArray(d.positions)) state.positions = d.positions;
+      if (Array.isArray(d.tradeHistory)) state.tradeHistory = d.tradeHistory;
+      if (typeof d.wins === "number") state.wins = d.wins;
+      if (typeof d.totalClosed === "number") state.totalClosed = d.totalClosed;
+      if (Array.isArray(d.logs)) {
+        state.logs = d.logs.map(l => ({
+          agent: l.agent || "CLOUD",
+          msg: l.msg || "",
+          t: l.time ? new Date(l.time).toLocaleTimeString("ar-SA", { hour12: false }) : ""
+        }));
+      }
+      state.liveMode = !!d.liveFeedConnected;
+
+      updateTopHUD();
+      updateBotBtn();
+      updateModeBtn();
+      renderCoins();
+      renderPositions();
+      renderLogs();
+      renderHistory();
+      renderTape();
+      updateQuantUI();
+    }
+
+    async function pollCloudState() {
+      if (!state.cloudUrl) return;
+      try {
+        const res = await fetch(state.cloudUrl + "/api/state");
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        state.cloudOnline = true;
+        updateCloudBadge();
+        applyCloudSnapshot(data);
+      } catch (e) {
+        state.cloudOnline = false;
+        updateCloudBadge();
+      }
+    }
+
+    // تحليل محلي احتياطي لرادار الحيتان عند عدم الاتصال بالسحابة
+    async function scanLocalWhaleFlow(symbol) {
+      if (state.cloudUrl && state.cloudOnline) return;
+      try {
+        const [tradesRes, depthRes] = await Promise.all([
+          fetch(`https://api.binance.com/api/v3/trades?symbol=${symbol}&limit=60`),
+          fetch(`https://api.binance.com/api/v3/depth?symbol=${symbol}&limit=15`)
+        ]);
+        if (!tradesRes.ok || !depthRes.ok) throw new Error("API err");
+        const trades = await tradesRes.json();
+        const depth = await depthRes.json();
+        let buyVol = 0, sellVol = 0, largest = 0, whaleBuy = 0, whaleSell = 0;
+        const vals = trades.map(t => parseFloat(t.price) * parseFloat(t.qty));
+        const sorted = [...vals].sort((a, b) => a - b);
+        const WHALE_MULTIPLIER = 6;
+        const MIN_WHALE_USD = 4000;
+        const med = sorted[Math.floor(sorted.length / 2)] || 100;
+        const thresh = Math.max(med * WHALE_MULTIPLIER, MIN_WHALE_USD);
+        trades.forEach((t, i) => {
+          const usd = vals[i];
+          if (!t.isBuyerMaker) buyVol += usd; else sellVol += usd;
+          if (usd >= thresh) {
+            if (usd > largest) largest = usd;
+            if (!t.isBuyerMaker) whaleBuy += usd; else whaleSell += usd;
+          }
+        });
+        let bidW = 0, askW = 0;
+        (depth.bids || []).forEach(([p, q]) => bidW += parseFloat(p) * parseFloat(q));
+        (depth.asks || []).forEach(([p, q]) => askW += parseFloat(p) * parseFloat(q));
+        const flowR = (buyVol + sellVol) > 0 ? (buyVol - sellVol) / (buyVol + sellVol) : 0;
+        const bookR = (bidW + askW) > 0 ? (bidW - askW) / (bidW + askW) : 0;
+        const whaleR = (whaleBuy + whaleSell) > 0 ? (whaleBuy - whaleSell) / (whaleBuy + whaleSell) : flowR;
+        const score = Math.max(-100, Math.min(100, Math.round(flowR * 45 + whaleR * 35 + bookR * 20)));
+        state.whaleSignals[symbol] = {
+          whaleScore: score,
+          label: score >= 25 ? "🐋 دخول حيتان شراء" : score <= -25 ? "🐋 تصريف حيتان بيع" : "سيولة متوازنة",
+          buyVolUsd: Math.round(buyVol),
+          sellVolUsd: Math.round(sellVol),
+          largestUsd: Math.round(largest),
+          bidPct: Math.round((bidW / Math.max(bidW + askW, 1)) * 100),
+          askPct: Math.round((askW / Math.max(bidW + askW, 1)) * 100)
+        };
+      } catch (e) {
+        const prev = state.whaleSignals[symbol]?.whaleScore || 0;
+        const score = Math.max(-80, Math.min(80, Math.round(prev * 0.6 + (Math.random() - 0.48) * 28)));
+        const bidPct = Math.max(25, Math.min(75, 50 + Math.round(score * 0.25)));
+        state.whaleSignals[symbol] = {
+          whaleScore: score,
+          label: score >= 25 ? "🐋 سيولة شرائية" : score <= -25 ? "🐋 سيولة بيعية" : "سيولة متوازنة",
+          buyVolUsd: 38000 + Math.max(0, score * 350),
+          sellVolUsd: 38000 + Math.max(0, -score * 350),
+          largestUsd: Math.abs(score) >= 25 ? 16500 : 2800,
+          bidPct,
+          askPct: 100 - bidPct
+        };
+      }
+      if (symbol === state.activeSymbol) updateQuantUI();
+    }
+
+    function resetAll() {
+      if (state.cloudUrl) {
+        addLog("CLOUD", "إعادة الضبط متاحة في الوضع المحلي فقط");
+        return;
+      }
+      try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+      state.balance = 100.0;
+      state.initialBalance = 100.0;
+      state.botRunning = false;
+      state.mode = "focus";
+      state.positions = [];
+      state.logs = [];
+      state.wins = 0;
+      state.totalClosed = 0;
+      state.params = { sizePct: 20, conf: 65, sl: 0.8, tp: 1.6 };
+      syncInputs();
+      updateTopHUD();
+      updateBotBtn();
+      updateModeBtn();
+      renderCoins();
+      renderPositions();
+      addLog("SYSTEM", "تمت إعادة ضبط المحطة والرصيد إلى $100.00");
+    }
+
+    function fmtMoney(v) {
+      return "$" + Number(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function fmtCompactUsd(v) {
+      if (v >= 1000000) return "$" + (v / 1000000).toFixed(2) + "M";
+      if (v >= 1000) return "$" + (v / 1000).toFixed(1) + "K";
+      return "$" + Math.round(v);
+    }
+
+    function fmtPrice(p) {
+      if (!p) return "$0.00";
+      const frac = p < 1 ? 4 : (p < 10 ? 3 : 2);
+      return "$" + Number(p).toLocaleString("en-US", {
+        minimumFractionDigits: frac,
+        maximumFractionDigits: frac
+      });
+    }
+
+    function computeQuantMetrics(symbol) {
+      if (state.cloudUrl && state.cloudOnline && state.cloudMetrics[symbol]) {
+        return state.cloudMetrics[symbol];
+      }
+      const arr = state.ticks[symbol] || [];
+      const whale = state.whaleSignals[symbol] || { whaleScore: 0, label: "سيولة متوازنة", buyVolUsd: 0, sellVolUsd: 0, largestUsd: 0, bidPct: 52, askPct: 48 };
+      if (arr.length < 5) {
+        return { momentum30s: 0, skew: 0, upVar: 0, dnVar: 0, whaleScore: whale.whaleScore, whale, side: "HOLD", confidence: 50 };
+      }
+
+      const now = arr[arr.length - 1].t;
+      const currentPrice = arr[arr.length - 1].p;
+
+      let pastPrice = arr[0].p;
+      for (let i = arr.length - 1; i >= 0; i--) {
+        if (now - arr[i].t >= 30000) {
+          pastPrice = arr[i].p;
+          break;
+        }
+      }
+
+      const momentum30s = ((currentPrice - pastPrice) / Math.max(pastPrice, 1e-8)) * 100;
+
+      const recent = arr.slice(-30);
+      let upVar = 0;
+      let dnVar = 0;
+      for (let i = 1; i < recent.length; i++) {
+        const ret = ((recent[i].p - recent[i - 1].p) / Math.max(recent[i - 1].p, 1e-8)) * 100;
+        if (ret > 0) upVar += ret * ret;
+        else if (ret < 0) dnVar += ret * ret;
+      }
+
+      const denom = upVar + dnVar;
+      const skew = denom > 1e-12 ? (upVar - dnVar) / denom : 0;
+
+      const MOM_MIN = 0.014;
+      const SKEW_MIN = 0.10;
+      const WHALE_SCORE_MIN = 12;
+
+      let side = "HOLD";
+      if (momentum30s > MOM_MIN && skew > SKEW_MIN && whale.whaleScore >= WHALE_SCORE_MIN) side = "LONG";
+      else if (momentum30s < -MOM_MIN && skew < -SKEW_MIN && whale.whaleScore <= -WHALE_SCORE_MIN) side = "SHORT";
+
+      const alignBonus = (momentum30s > 0 && skew > 0 && whale.whaleScore > 0) || (momentum30s < 0 && skew < 0 && whale.whaleScore < 0) ? 16 : 0;
+      const whaleBonus = Math.min(18, Math.round(Math.abs(whale.whaleScore) * 0.25));
+      const rawConf = 48 + alignBonus + whaleBonus + Math.min(14, Math.abs(skew) * 18) + Math.min(10, Math.abs(momentum30s) * 80);
+      const confidence = Math.max(50, Math.min(97, Math.round(rawConf)));
+
+      return { momentum30s, skew, upVar, dnVar, whaleScore: whale.whaleScore, whale, side, confidence };
+    }
+
+    function updateQuantUI() {
+      const q = computeQuantMetrics(state.activeSymbol);
+      const w = q.whale || state.whaleSignals[state.activeSymbol] || { whaleScore: 0, label: "سيولة متوازنة", buyVolUsd: 0, sellVolUsd: 0, largestUsd: 0, bidPct: 52, askPct: 48 };
+
+      const momEl = document.getElementById("momVal");
+      momEl.textContent = `${q.momentum30s >= 0 ? "+" : ""}${q.momentum30s.toFixed(2)}%`;
+      momEl.className = "val " + (q.momentum30s > 0.01 ? "up" : q.momentum30s < -0.01 ? "down" : "");
+      const momPct = Math.max(5, Math.min(95, 50 + q.momentum30s * 220));
+      const momBar = document.getElementById("momBar");
+      momBar.style.width = momPct + "%";
+      momBar.style.background = q.momentum30s >= 0 ? "var(--green)" : "var(--red)";
+
+      const skewEl = document.getElementById("skewVal");
+      skewEl.textContent = `${q.skew >= 0 ? "+" : ""}${q.skew.toFixed(2)}`;
+      skewEl.className = "val " + (q.skew > 0.1 ? "up" : q.skew < -0.1 ? "down" : "");
+      const skewPct = Math.max(5, Math.min(95, 50 + q.skew * 45));
+      const skewBar = document.getElementById("skewBar");
+      skewBar.style.width = skewPct + "%";
+      skewBar.style.background = q.skew >= 0 ? "var(--purple)" : "var(--amber)";
+
+      const wScore = w.whaleScore || 0;
+      const wEl = document.getElementById("whaleScoreVal");
+      wEl.textContent = `${wScore > 0 ? "+" : ""}${wScore}`;
+      wEl.className = "val " + (wScore >= 15 ? "up" : wScore <= -15 ? "down" : "cyan");
+      const wPct = Math.max(5, Math.min(95, 50 + wScore * 0.45));
+      const wBar = document.getElementById("whaleBar");
+      wBar.style.width = wPct + "%";
+      wBar.style.background = wScore >= 0 ? "#facc15" : "var(--red)";
+
+      document.getElementById("whaleStatusTag").textContent = w.label || "سيولة متوازنة";
+      document.getElementById("buyVolTxt").textContent = fmtCompactUsd(w.buyVolUsd || 0);
+      document.getElementById("sellVolTxt").textContent = fmtCompactUsd(w.sellVolUsd || 0);
+      document.getElementById("largestWhaleTxt").textContent = fmtCompactUsd(w.largestUsd || 0);
+
+      document.getElementById("confScore").textContent = q.confidence + "%";
+      const verdictEl = document.getElementById("signalVerdict");
+      if (q.side === "LONG") {
+        verdictEl.textContent = "🐋 توافق حيتان + زخم صاعد (LONG)";
+        verdictEl.className = "up";
+      } else if (q.side === "SHORT") {
+        verdictEl.textContent = "🐋 توافق حيتان + زخم هابط (SHORT)";
+        verdictEl.className = "down";
+      } else {
+        verdictEl.textContent = "انتظار توافق الحيتان والزخم";
+        verdictEl.className = "muted";
+      }
+
+      document.getElementById("upVarTxt").textContent = (q.upVar || 0).toFixed(4);
+      document.getElementById("dnVarTxt").textContent = (q.dnVar || 0).toFixed(4);
+
+      const bidShare = w.bidPct || Math.max(20, Math.min(80, Math.round(50 + q.skew * 28)));
+      const askShare = 100 - bidShare;
+      document.getElementById("bidPctTxt").textContent = bidShare + "%";
+      document.getElementById("askPctTxt").textContent = askShare + "%";
+      document.getElementById("obBidFill").style.width = bidShare + "%";
+    }
+
+    function updateTopHUD() {
+      document.getElementById("balVal").textContent = fmtMoney(state.balance);
+      const net = state.balance - state.initialBalance;
+      const pnlEl = document.getElementById("pnlVal");
+      pnlEl.textContent = `${net >= 0 ? "+" : ""}${fmtMoney(net)}`;
+      pnlEl.className = net >= 0 ? "up" : "down";
+      const winRate = state.totalClosed > 0 ? Math.round((state.wins / state.totalClosed) * 100) : 0;
+      document.getElementById("statsVal").textContent = `${state.totalClosed} | ${winRate}%`;
+    }
+
+    function renderAgents() {
+      document.getElementById("agentsChips").innerHTML = AGENT_LIST.map(a => `
+        <div class="agent-chip ${state.selectedAgent === a.id ? "active" : ""}" onclick="selectAgent('${a.id}')">
+          <strong style="color:${a.color}">${a.name}</strong>
+          <span>${a.role}</span>
+        </div>
+      `).join("");
+    }
+
+    function selectAgent(id) {
+      state.selectedAgent = id;
+      renderAgents();
+      const ag = AGENT_LIST.find(x => x.id === id);
+      if (ag) {
+        document.getElementById("agentDetail").innerHTML = `<strong style="color:${ag.color}">${ag.name} (${ag.role}):</strong> ${ag.desc}`;
+      }
+    }
+
+    function renderCoins() {
+      const openSet = new Set(state.positions.map(p => p.symbol));
+      document.getElementById("coinsBar").innerHTML = SYMBOLS.map(sym => `
+        <button class="coin-pill ${sym === state.activeSymbol ? "active" : ""}" onclick="pickSymbol('${sym}')">
+          ${openSet.has(sym) ? "🟢 " : ""}${LABELS[sym]}
+        </button>
+      `).join("");
+    }
+
+    function pickSymbol(sym) {
+      state.activeSymbol = sym;
+      renderCoins();
+      renderTape();
+      updateQuantUI();
+      saveState();
+    }
+
+    function updateModeBtn() {
+      document.getElementById("modeBtn").textContent = state.mode === "focus" ? "🎯 وضع التركيز (1)" : "🛰️ مسح متعدد (3)";
+    }
+
+    function toggleMode() {
+      state.mode = state.mode === "focus" ? "multi" : "focus";
+      updateModeBtn();
+      saveState();
+      addLog("SWARM", state.mode === "focus" ? "تفعيل وضع التركيز على زوج واحد" : "تفعيل المسح المتعدد حتى 3 صفقات");
+    }
+
+    function updateBotBtn() {
+      const btn = document.getElementById("botBtn");
+      btn.textContent = state.botRunning ? "إيقاف البوت" : "تشغيل البوت";
+      btn.className = state.botRunning ? "btn btn-red" : "btn btn-green";
+    }
+
+    async function toggleBot() {
+      if (state.cloudUrl) {
+        try {
+          const r = await fetch(state.cloudUrl + "/api/toggle", { method: "POST" });
+          const d = await r.json();
+          state.botRunning = !!d.botRunning;
+          updateBotBtn();
+          pollCloudState();
+        } catch (e) {
+          addLog("CLOUD", "تعذّر إرسال أمر التشغيل للسيرفر السحابي");
+        }
+        return;
+      }
+      state.botRunning = !state.botRunning;
+      updateBotBtn();
+      addLog("EXEC", state.botRunning ? "تم تفعيل منظومة WHALE + QUANT التلقائية ✅" : "تم إيقاف التداول التلقائي ⏸️");
+    }
+
+    async function killSwitch() {
+      if (state.cloudUrl) {
+        try {
+          await fetch(state.cloudUrl + "/api/kill", { method: "POST" });
+          pollCloudState();
+        } catch (e) {
+          addLog("CLOUD", "تعذّر إرسال أمر الإيقاف الطارئ للسحابة");
+        }
+        return;
+      }
+      state.botRunning = false;
+      updateBotBtn();
+      [...state.positions].forEach(p => closePosition(p.id, "إيقاف طارئ"));
+      addLog("CLOSER", "🛑 تفعيل الإيقاف الطارئ وإغلاق جميع المراكز");
+    }
+
+    function openBalanceModal() {
+      if (state.cloudUrl) return;
+      document.getElementById("balInput").value = state.balance.toFixed(2);
+      document.getElementById("balModal").classList.add("open");
+    }
+
+    function closeBalanceModal() {
+      document.getElementById("balModal").classList.remove("open");
+    }
+
+    function setPreset(val) {
+      document.getElementById("balInput").value = val;
+    }
+
+    function saveBalance() {
+      const v = parseFloat(document.getElementById("balInput").value);
+      if (isNaN(v) || v <= 0) return;
+      state.balance = v;
+      state.initialBalance = v;
+      updateTopHUD();
+      closeBalanceModal();
+      saveState();
+      addLog("KELLY", `تحديث رأس المال الافتراضي إلى ${fmtMoney(v)}`);
+    }
+
+    function syncInputs() {
+      document.getElementById("inSize").value = state.params.sizePct;
+      document.getElementById("inConf").value = state.params.conf;
+      document.getElementById("inSl").value = state.params.sl;
+      document.getElementById("inTp").value = state.params.tp;
+    }
+
+    function updateParams() {
+      state.params.sizePct = Math.min(90, Math.max(5, parseFloat(document.getElementById("inSize").value) || 20));
+      state.params.conf = Math.min(95, Math.max(50, parseFloat(document.getElementById("inConf").value) || 65));
+      state.params.sl = Math.max(0.1, parseFloat(document.getElementById("inSl").value) || 0.8);
+      state.params.tp = Math.max(0.2, parseFloat(document.getElementById("inTp").value) || 1.6);
+      syncInputs();
+      saveState();
+    }
+
+    function addLog(agent, msg) {
+      const t = new Date().toLocaleTimeString("ar-SA", { hour12: false });
+      state.logs.unshift({ agent, msg, t });
+      if (state.logs.length > 50) state.logs.pop();
+      renderLogs();
+      saveState();
+    }
+
+    function clearLogs() {
+      state.logs = [];
+      renderLogs();
+      saveState();
+    }
+
+    function computeHistorySummary(trades) {
+      const wins = trades.filter(t => Number(t.pnl) > 0);
+      const losses = trades.filter(t => Number(t.pnl) < 0);
+      const avgWin = wins.length ? wins.reduce((s, t) => s + Number(t.pnl), 0) / wins.length : 0;
+      const avgLoss = losses.length ? losses.reduce((s, t) => s + Number(t.pnl), 0) / losses.length : 0;
+
+      const bySymbol = {};
+      for (const t of trades) {
+        const sym = t.symbol || "UNKNOWN";
+        bySymbol[sym] = (bySymbol[sym] || 0) + Number(t.pnl || 0);
+      }
+
+      let bestSym = null;
+      let bestPnl = -Infinity;
+      for (const [sym, total] of Object.entries(bySymbol)) {
+        if (total > bestPnl) {
+          bestPnl = total;
+          bestSym = sym;
+        }
+      }
+
+      return { avgWin, avgLoss, bestSym, bestPnl };
+    }
+
+    function renderHistory() {
+      const trades = state.tradeHistory || [];
+      document.getElementById("histCnt").textContent = trades.length;
+
+      const sum = computeHistorySummary(trades);
+      const avgWinEl = document.getElementById("avgWinTxt");
+      const avgLossEl = document.getElementById("avgLossTxt");
+      const bestCoinEl = document.getElementById("bestCoinTxt");
+
+      if (avgWinEl) avgWinEl.textContent = (sum.avgWin > 0 ? "+" : "") + fmtMoney(sum.avgWin);
+      if (avgLossEl) avgLossEl.textContent = (sum.avgLoss < 0 ? "-" : "") + fmtMoney(Math.abs(sum.avgLoss));
+      if (bestCoinEl) {
+        if (sum.bestSym) {
+          const sign = sum.bestPnl >= 0 ? "+" : "";
+          bestCoinEl.textContent = `${LABELS[sum.bestSym] || sum.bestSym} (${sign}${fmtMoney(sum.bestPnl)})`;
+          bestCoinEl.className = sum.bestPnl >= 0 ? "up" : "down";
+        } else {
+          bestCoinEl.textContent = "—";
+          bestCoinEl.className = "cyan";
+        }
+      }
+
+      const box = document.getElementById("histBox");
+      if (!state.tradeHistory.length) {
+        box.innerHTML = `<div class="muted">ستظهر هنا الصفقات المغلقة مع سعر الدخول والخروج وصافي الربح/الخسارة.</div>`;
+        return;
+      }
+      box.innerHTML = state.tradeHistory.slice(0, 40).map(t => {
+        const dt = t.closedAt ? new Date(t.closedAt).toLocaleTimeString("ar-SA", { hour12: false }) : "";
+        return `
+          <div class="row-item">
+            <div>
+              <strong>${LABELS[t.symbol] || t.symbol} • <span class="${t.side === "LONG" ? "up" : "down"}">${t.side}</span></strong>
+              <div class="muted">دخول ${fmtPrice(t.entry)} → خروج ${fmtPrice(t.exit)} (${t.reason || "إغلاق"})</div>
+            </div>
+            <div style="text-align:left;">
+              <div class="${t.pnl >= 0 ? "up" : "down"}" style="font-weight:800;">${t.pnl >= 0 ? "+" : ""}${fmtMoney(t.pnl)}</div>
+              <div class="muted">${dt}</div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function exportTradesCSV() {
+      if (state.cloudUrl && state.cloudOnline) {
+        window.open(state.cloudUrl + "/api/trades.csv", "_blank");
+        return;
+      }
+      if (!state.tradeHistory.length) {
+        addLog("SYSTEM", "لا توجد صفقات مغلقة لتصديرها بعد");
+        return;
+      }
+      const headers = ["symbol,side,entry,exit,margin,pnl,pct,reason,balanceAfter,closedAt"];
+      const lines = state.tradeHistory.map(t =>
+        [t.symbol, t.side, t.entry, t.exit, t.margin, t.pnl, t.pct, `"${String(t.reason || "").replace(/"/g, '""')}"`, t.balanceAfter, `"${t.closedAt || ""}"`].join(",")
+      );
+      const blob = new Blob(["\uFEFF" + [headers, ...lines].join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "whale-trades-log.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function renderLogs() {
+      const el = document.getElementById("logBox");
+      if (!state.logs.length) {
+        el.innerHTML = `<div class="muted">بانتظار إشارات الحيتان والوكلاء...</div>`;
+        return;
+      }
+      el.innerHTML = state.logs.map(l => `
+        <div class="row-item">
+          <span><strong class="${l.agent === 'WHALE' ? 'amber' : 'cyan'}">[${l.agent}]</strong> ${l.msg}</span>
+          <span class="muted">${l.t}</span>
+        </div>
+      `).join("");
+    }
+
+    function manualOrder(side) {
+      if (state.cloudUrl) {
+        addLog("CLOUD", "الصفقات تُدار تلقائياً بواسطة البوت السحابي 24/7");
+        return;
+      }
+      openPosition(state.activeSymbol, side, "يدوي");
+    }
+
+    function openPosition(symbol, side, origin = "WHALE+QUANT") {
+      const maxPos = state.mode === "focus" ? 1 : 3;
+      if (state.positions.length >= maxPos) return;
+      if (state.positions.some(p => p.symbol === symbol)) return;
+
+      const margin = +(state.balance * (state.params.sizePct / 100)).toFixed(2);
+      if (margin < 1) return;
+      const entry = state.prices[symbol];
+      const sl = side === "LONG" ? entry * (1 - state.params.sl / 100) : entry * (1 + state.params.sl / 100);
+      const tp = side === "LONG" ? entry * (1 + state.params.tp / 100) : entry * (1 - state.params.tp / 100);
+
+      state.positions.push({
+        id: Date.now() + "-" + Math.random().toString(36).slice(2, 6),
+        symbol,
+        side,
+        entry,
+        margin,
+        sl,
+        tp
+      });
+      state.lastTradeAt = Date.now();
+      state.pulseWave = 1.0;
+      addLog("EXEC", `دخول ${side} (${origin}) على ${LABELS[symbol]} بحجم ${fmtMoney(margin)} عند ${fmtPrice(entry)}`);
+      renderPositions();
+      renderCoins();
+      saveState();
+    }
+
+    function closePosition(id, reason = "إغلاق") {
+      if (state.cloudUrl) return;
+      const i = state.positions.findIndex(p => p.id === id);
+      if (i === -1) return;
+      const p = state.positions[i];
+      const cur = state.prices[p.symbol];
+      const pct = p.side === "LONG" ? (cur - p.entry) / p.entry : (p.entry - cur) / p.entry;
+      const pnl = +(p.margin * pct).toFixed(2);
+
+      state.balance = Math.max(0, +(state.balance + pnl).toFixed(2));
+      state.totalClosed += 1;
+      if (pnl > 0) state.wins += 1;
+      state.positions.splice(i, 1);
+
+      state.tradeHistory.unshift({
+        id: p.id,
+        symbol: p.symbol,
+        side: p.side,
+        entry: p.entry,
+        exit: cur,
+        margin: p.margin,
+        pnl,
+        pct: +((pct * 100).toFixed(2)),
+        reason,
+        balanceAfter: state.balance,
+        closedAt: new Date().toISOString()
+      });
+      if (state.tradeHistory.length > 150) state.tradeHistory.pop();
+
+      updateTopHUD();
+      renderPositions();
+      renderCoins();
+      addLog("CLOSER", `إغلاق ${p.side} (${reason}) ${LABELS[p.symbol]} | ${pnl >= 0 ? "+" : ""}${fmtMoney(pnl)}`);
+      saveState();
+    }
+
+    function checkPositions() {
+      if (state.cloudUrl) return;
+      for (const p of [...state.positions]) {
+        const cur = state.prices[p.symbol];
+        if (p.side === "LONG") {
+          if (cur >= p.tp) closePosition(p.id, "هدف TP");
+          else if (cur <= p.sl) closePosition(p.id, "وقف SL");
+        } else {
+          if (cur <= p.tp) closePosition(p.id, "هدف TP");
+          else if (cur >= p.sl) closePosition(p.id, "وقف SL");
+        }
+      }
+      renderPositions();
+    }
+
+    function renderPositions() {
+      document.getElementById("openCnt").textContent = state.positions.length;
+      const box = document.getElementById("posBox");
+      if (!state.positions.length) {
+        box.innerHTML = `<div class="muted">لا توجد صفقات مفتوحة حالياً.</div>`;
+        return;
+      }
+      box.innerHTML = state.positions.map(p => {
+        const cur = state.prices[p.symbol];
+        const pct = p.side === "LONG" ? (cur - p.entry) / p.entry : (p.entry - cur) / p.entry;
+        const pnl = p.margin * pct;
+        return `
+          <div class="row-item">
+            <div>
+              <strong>${LABELS[p.symbol] || p.symbol} • <span class="${p.side === "LONG" ? "up" : "down"}">${p.side}</span></strong>
+              <div class="muted">دخول ${fmtPrice(p.entry)} | حجم ${fmtMoney(p.margin)}</div>
+            </div>
+            <div style="text-align:left;">
+              <div class="${pnl >= 0 ? "up" : "down"}" style="font-weight:800;">${pnl >= 0 ? "+" : ""}${fmtMoney(pnl)}</div>
+              ${state.cloudUrl ? "" : `<button class="btn" style="padding:3px 8px; font-size:10px; margin-top:3px;" onclick="closePosition('${p.id}', 'يدوي')">إغلاق</button>`}
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderTape() {
+      const sym = state.activeSymbol;
+      const cur = state.prices[sym];
+      document.getElementById("symTitle").textContent = LABELS[sym];
+      document.getElementById("priceDisplay").textContent = fmtPrice(cur);
+      document.getElementById("srcLabel").textContent = state.cloudUrl
+        ? "• بث السحابة 24/7"
+        : (state.liveMode ? "• بث حي Binance" : "• محاكاة فورية");
+
+      const arr = state.ticks[sym] || [];
+      if (arr.length < 2) return;
+      const vals = arr.map(x => x.p);
+      const hi = Math.max(...vals);
+      const lo = Math.min(...vals);
+      document.getElementById("hiLoTxt").textContent = `H: ${fmtPrice(hi)} | L: ${fmtPrice(lo)}`;
+
+      // تحديث موقع الكرة بين الدعم والمقاومة (0% دعم - 100% مقاومة)
+      const rangeSpan = Math.max(hi - lo, 1e-8);
+      const posPct = Math.max(4, Math.min(96, Math.round(((cur - lo) / rangeSpan) * 100)));
+      document.getElementById("rangeBall").style.left = posPct + "%";
+      document.getElementById("rangePosTxt").textContent =
+        posPct >= 82 ? `قرب المقاومة ${posPct}%` : posPct <= 18 ? `قرب الدعم ${posPct}%` : `مسار الموجة ${posPct}%`;
+
+      const canvas = document.getElementById("tapeCanvas");
+      const ctx = canvas.getContext("2d");
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      ctx.strokeStyle = "rgba(148,163,184,0.08)";
+      ctx.lineWidth = 1;
+      for (let g = 1; g <= 3; g++) {
+        const gy = (h / 4) * g;
+        ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(w, gy); ctx.stroke();
+      }
+
+      const mid = (hi + lo) / 2;
+      const minBand = mid * 0.0012;
+      const loBand = Math.min(lo, mid - minBand);
+      const hiBand = Math.max(hi, mid + minBand);
+      const span = Math.max(hiBand - loBand, 1e-8);
+
+      const grad = ctx.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, "rgba(34, 211, 238, 0.28)");
+      grad.addColorStop(1, "rgba(34, 211, 238, 0.0)");
+
+      ctx.beginPath();
+      vals.forEach((v, idx) => {
+        const x = (idx / (vals.length - 1)) * (w - 24) + 12;
+        const y = h - ((v - loBand) / span) * (h - 32) - 16;
+        if (idx === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.strokeStyle = "#22d3ee";
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+
+      ctx.lineTo(w - 12, h - 10);
+      ctx.lineTo(12, h - 10);
+      ctx.closePath();
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      const openPos = state.positions.find(p => p.symbol === sym);
+      if (openPos) {
+        [
+          { val: openPos.entry, c: "#38bdf8", t: "ENTRY" },
+          { val: openPos.tp, c: "#10b981", t: "TP" },
+          { val: openPos.sl, c: "#f43f5e", t: "SL" }
+        ].forEach(line => {
+          const y = h - ((line.val - loBand) / span) * (h - 32) - 16;
+          if (y >= 10 && y <= h - 10) {
+            ctx.save();
+            ctx.strokeStyle = line.c;
+            ctx.setLineDash([5, 4]);
+            ctx.beginPath(); ctx.moveTo(10, y); ctx.lineTo(w - 10, y); ctx.stroke();
+            ctx.fillStyle = line.c;
+            ctx.font = "bold 11px sans-serif";
+            ctx.fillText(line.t, 16, y - 4);
+            ctx.restore();
+          }
+        });
+      }
+    }
+
+    function startSwarmAnimation() {
+      const canvas = document.getElementById("swarmCanvas");
+      const ctx = canvas.getContext("2d");
+      let frame = 0;
+
+      function loop() {
+        frame += 0.025;
+        if (state.pulseWave > 0) state.pulseWave = Math.max(0, state.pulseWave - 0.018);
+        const w = canvas.width;
+        const h = canvas.height;
+        const cx = w / 2;
+        const cy = h / 2;
+        ctx.clearRect(0, 0, w, h);
+
+        [46, 86].forEach((r, idx) => {
+          ctx.beginPath();
+          ctx.arc(cx, cy, r + state.pulseWave * 10, 0, Math.PI * 2);
+          ctx.strokeStyle = idx === 0 ? "rgba(34,211,238,0.22)" : "rgba(250,204,21,0.18)";
+          ctx.setLineDash([4, 4]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        });
+
+        const nodes = AGENT_LIST.map((ag, i) => {
+          const ang = frame * 0.45 + (i * Math.PI * 2) / AGENT_LIST.length;
+          const rad = i % 2 === 0 ? 84 : 62;
+          return {
+            ...ag,
+            x: cx + Math.cos(ang) * rad * 1.45,
+            y: cy + Math.sin(ang) * rad * 0.88
+          };
+        });
+
+        nodes.forEach((n, i) => {
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.lineTo(n.x, n.y);
+          ctx.strokeStyle = state.botRunning ? "rgba(34,211,238,0.34)" : "rgba(148,163,184,0.16)";
+          ctx.lineWidth = state.botRunning ? 1.5 : 1;
+          ctx.stroke();
+
+          const next = nodes[(i + 1) % nodes.length];
+          ctx.beginPath();
+          ctx.moveTo(n.x, n.y);
+          ctx.lineTo(next.x, next.y);
+          ctx.strokeStyle = "rgba(168,85,247,0.2)";
+          ctx.stroke();
+        });
+
+        const coreR = 24 + Math.sin(frame * 2.2) * 2.5 + state.pulseWave * 6;
+        const g = ctx.createRadialGradient(cx, cy, 4, cx, cy, coreR * 1.6);
+        g.addColorStop(0, "rgba(34,211,238,0.95)");
+        g.addColorStop(0.6, "rgba(250,204,21,0.42)");
+        g.addColorStop(1, "rgba(168,85,247,0)");
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(cx, cy, coreR * 1.6, 0, Math.PI * 2); ctx.fill();
+
+        ctx.fillStyle = "#060b16";
+        ctx.beginPath(); ctx.arc(cx, cy, 18, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#22d3ee";
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        ctx.fillStyle = "#fff";
+        ctx.font = "bold 9px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("WHALE", cx, cy + 3);
+
+        nodes.forEach(n => {
+          ctx.beginPath();
+          ctx.arc(n.x, n.y, n.id === state.selectedAgent ? 11 : 8, 0, Math.PI * 2);
+          ctx.fillStyle = n.color;
+          ctx.fill();
+          ctx.fillStyle = "#e2e8f0";
+          ctx.font = "bold 10px sans-serif";
+          ctx.fillText(n.name, n.x, n.y - 13);
+        });
+
+        requestAnimationFrame(loop);
+      }
+      requestAnimationFrame(loop);
+    }
+
+    function pushTick(symbol, price) {
+      if (!price || isNaN(price) || price <= 0) return;
+      state.prices[symbol] = price;
+      state.ticks[symbol].push({ p: price, t: Date.now() });
+      if (state.ticks[symbol].length > 90) state.ticks[symbol].shift();
+      checkPositions();
+      if (symbol === state.activeSymbol) {
+        renderTape();
+        updateQuantUI();
+      }
+    }
+
+    function startEngineLoop() {
+      setInterval(() => {
+        if (state.cloudUrl) return;
+        for (const sym of SYMBOLS) {
+          if (state.liveMode) continue;
+          const prev = state.prices[sym] || BASE_PRICES[sym];
+          const shock = (Math.random() - 0.494) * 0.0024;
+          const dec = sym === "BTCUSDT" ? 2 : (sym === "DOGEUSDT" ? 4 : 3);
+          const next = +(prev * (1 + shock)).toFixed(dec);
+          pushTick(sym, next);
+        }
+
+        if (state.botRunning && Date.now() - state.lastTradeAt > 4500) {
+          const pool = state.mode === "focus" ? [state.activeSymbol] : SYMBOLS;
+          for (const sym of pool) {
+            const q = computeQuantMetrics(sym);
+            if ((q.side === "LONG" || q.side === "SHORT") && q.confidence >= state.params.conf) {
+              openPosition(sym, q.side, "WHALE+QUANT");
+              break;
+            }
+          }
+        }
+      }, 1200);
+    }
+
+    function connectLiveFeed() {
+      if (state.cloudUrl || typeof WebSocket === "undefined") return;
+      try {
+        if (state.ws) state.ws.close();
+        const streams = SYMBOLS.map(s => `${s.toLowerCase()}@trade`).join("/");
+        const ws = new WebSocket(`wss://stream.binance.com:9443/stream?streams=${streams}`);
+        state.ws = ws;
+        const timer = setTimeout(() => {
+          if (!state.liveMode) { try { ws.close(); } catch (e) {} }
+        }, 2500);
+
+        ws.onopen = () => {
+          clearTimeout(timer);
+          state.liveMode = true;
+          addLog("SPOTTER", "تم الاتصال ببث الأسعار اللحظي عبر WebSocket");
+        };
+        ws.onmessage = (ev) => {
+          if (state.cloudUrl) return;
+          const msg = JSON.parse(ev.data);
+          const d = msg.data;
+          if (d && d.s && d.p) pushTick(d.s, parseFloat(d.p));
+        };
+        ws.onerror = () => { clearTimeout(timer); state.liveMode = false; };
+        ws.onclose = () => { clearTimeout(timer); state.liveMode = false; };
+      } catch (e) {
+        state.liveMode = false;
+      }
+    }
+
+    const restored = loadState();
+    const now = Date.now();
+    for (const sym of SYMBOLS) {
+      const base = state.prices[sym] || BASE_PRICES[sym];
+      for (let i = 35; i >= 0; i--) {
+        state.ticks[sym].push({
+          p: +(base * (1 + (Math.random() - 0.5) * 0.0035)).toFixed(sym === "BTCUSDT" ? 2 : (sym === "DOGEUSDT" ? 4 : 3)),
+          t: now - i * 1000
+        });
+      }
+    }
+
+    syncInputs();
+    updateCloudBadge();
+    updateTopHUD();
+    updateBotBtn();
+    updateModeBtn();
+    renderCoins();
+    renderAgents();
+    renderPositions();
+    renderTape();
+    updateQuantUI();
+    renderLogs();
+    renderHistory();
+    if (!restored || !state.logs.length) {
+      addLog("WHALE", "رادار الحيتان وتدفّق السيولة + محرك الزخم 30ث جاهز");
+    }
+    startSwarmAnimation();
+    startEngineLoop();
+    setTimeout(connectLiveFeed, 300);
+    setInterval(() => scanLocalWhaleFlow(state.activeSymbol), 3000);
+    setInterval(pollCloudState, 2500);
+    if (state.cloudUrl) pollCloudState();
+  </script>
+</body>
+</html>
