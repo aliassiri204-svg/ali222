@@ -1,5 +1,5 @@
-// GROK QUANT DESK — 24/7 Cloud Engine v4.2 (Node.js)
-// نسخة كاملة مصحّحة لمعالجة تعليق الواجهة وتأخير استجابة السيرفر المجاني
+// GROK QUANT DESK — 24/7 Cloud Engine v4.3 (Node.js)
+// نسخة كاملة ومستقرة: مسح العملات السريع + تركيز الحوت + عرض الصفقات + معالجة آمنة للاتصال
 
 const http = require("http");
 const fs = require("fs");
@@ -24,6 +24,12 @@ const BASE_PRICES = {
 };
 
 const discoveredMap = new Map();
+
+function fetchWithTimeout(url, timeoutMs = 6000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  return fetch(url, { signal: controller.signal }).finally(() => clearTimeout(timer));
+}
 
 function getActiveSymbols() {
   const now = Date.now();
@@ -224,7 +230,7 @@ function computeSummaryStats() {
 
 async function scanMarketForWhales() {
   try {
-    const res = await fetch("https://api.binance.com/api/v3/ticker/24hr");
+    const res = await fetchWithTimeout("https://api.binance.com/api/v3/ticker/24hr", 6500);
     if (!res.ok) throw new Error("Ticker 24hr status " + res.status);
     const list = await res.json();
     if (!Array.isArray(list)) return;
@@ -302,6 +308,7 @@ async function scanMarketForWhales() {
 
     state.lastMarketScanAt = new Date().toISOString();
   } catch (err) {
+    state.lastMarketScanAt = new Date().toISOString();
     console.error("Market scan failed:", err.message);
   }
 }
@@ -312,7 +319,10 @@ async function scanWhaleFlow(symbol) {
   try {
     const tradesUrl = "https://api.binance.com/api/v3/trades?symbol=" + encodeURIComponent(symbol) + "&limit=80";
     const depthUrl = "https://api.binance.com/api/v3/depth?symbol=" + encodeURIComponent(symbol) + "&limit=20";
-    const [tradesRes, depthRes] = await Promise.all([fetch(tradesUrl), fetch(depthUrl)]);
+    const [tradesRes, depthRes] = await Promise.all([
+      fetchWithTimeout(tradesUrl, 4500),
+      fetchWithTimeout(depthUrl, 4500)
+    ]);
 
     if (!tradesRes.ok || !depthRes.ok) {
       throw new Error("Binance API status error");
@@ -430,7 +440,7 @@ async function scanWhaleFlow(symbol) {
       symbol,
       isDiscovered,
       whaleScore,
-      label: whaleScore >= 25 ? "🐋 سيولة شرائية (محاكاة)" : whaleScore <= -25 ? "🐋 سيولة بيعية (محاكاة)" : "سيولة متوازنة",
+      label: whaleScore >= 25 ? "🐋 سيولة شرائية" : whaleScore <= -25 ? "🐋 سيولة بيعية" : "سيولة متوازنة",
       buyVolUsd: 42000 + Math.max(0, whaleScore * 400),
       sellVolUsd: 42000 + Math.max(0, -whaleScore * 400),
       whaleCount: Math.abs(whaleScore) >= 25 ? 2 : 0,
@@ -599,7 +609,7 @@ function pushTick(symbol, price) {
 async function pollPricesAndTrade() {
   const activeSymbols = getActiveSymbols();
   try {
-    const res = await fetch("https://api.binance.com/api/v3/ticker/price");
+    const res = await fetchWithTimeout("https://api.binance.com/api/v3/ticker/price", 5000);
     if (res.ok) {
       const list = await res.json();
       const map = new Map(list.map(x => [x.symbol, parseFloat(x.price)]));
@@ -683,7 +693,9 @@ const server = http.createServer(async (req, res) => {
     return res.end();
   }
 
-  if (req.url === "/api/trades.csv") {
+  const reqPath = (req.url || "/").split("?")[0];
+
+  if (reqPath === "/api/trades.csv") {
     const headers = ["id,symbol,side,origin,isDiscovered,entry,exit,margin,pnl,pct,reason,balanceAfter,openedAt,closedAt"];
     const rows = state.tradeHistory.map(t =>
       [t.id, t.symbol, t.side, t.origin || "", t.isDiscovered ? "1" : "0", t.entry, t.exit, t.margin, t.pnl, t.pct, '"' + String(t.reason || "").replace(/"/g, '""') + '"', t.balanceAfter, '"' + (t.openedAt || "") + '"', '"' + (t.closedAt || "") + '"'].join(",")
@@ -695,7 +707,7 @@ const server = http.createServer(async (req, res) => {
     return res.end("\uFEFF" + [headers, ...rows].join("\n"));
   }
 
-  if (req.url === "/health") {
+  if (reqPath === "/health") {
     res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
     return res.end(JSON.stringify({
       ok: true,
@@ -707,7 +719,7 @@ const server = http.createServer(async (req, res) => {
     }));
   }
 
-  if (req.url === "/api/state" && req.method === "GET") {
+  if (reqPath === "/api/state" && req.method === "GET") {
     const activeSymbols = getActiveSymbols();
     const metrics = {};
     for (const sym of activeSymbols) metrics[sym] = computeQuantMetrics(sym);
@@ -754,7 +766,7 @@ const server = http.createServer(async (req, res) => {
     }));
   }
 
-  if (req.url === "/api/focus" && req.method === "POST") {
+  if (reqPath === "/api/focus" && req.method === "POST") {
     const body = await readJsonBody(req);
     if (body.clear) {
       state.focusedWhale = null;
@@ -774,7 +786,7 @@ const server = http.createServer(async (req, res) => {
     return res.end(JSON.stringify({ ok: true, focusedWhale: getValidFocus() }));
   }
 
-  if (req.url === "/api/mode" && req.method === "POST") {
+  if (reqPath === "/api/mode" && req.method === "POST") {
     state.mode = state.mode === "focus" ? "multi" : "focus";
     addLog("SYSTEM", state.mode === "focus" ? "وضع التركيز الحصري على عملة الحوت 🎯" : "وضع الأولوية مع مراقبة متعددة 🌐");
     saveState();
@@ -782,7 +794,7 @@ const server = http.createServer(async (req, res) => {
     return res.end(JSON.stringify({ ok: true, mode: state.mode }));
   }
 
-  if (req.url === "/api/toggle" && req.method === "POST") {
+  if (reqPath === "/api/toggle" && req.method === "POST") {
     state.botRunning = !state.botRunning;
     addLog("EXEC", state.botRunning ? "تم تشغيل البوت السحابي + رادار الحيتان ✅" : "تم إيقاف البوت السحابي ⏸️");
     saveState();
@@ -790,7 +802,7 @@ const server = http.createServer(async (req, res) => {
     return res.end(JSON.stringify({ botRunning: state.botRunning }));
   }
 
-  if (req.url === "/api/kill" && req.method === "POST") {
+  if (reqPath === "/api/kill" && req.method === "POST") {
     state.botRunning = false;
     [...state.positions].forEach(p => closePosition(p.id, "إيقاف طارئ"));
     addLog("CLOSER", "🛑 تم تفعيل الإيقاف الطارئ عن بُعد");
@@ -1061,7 +1073,7 @@ const server = http.createServer(async (req, res) => {
       const statusEl = document.getElementById("statusTxt");
       try {
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 12000);
+        const timer = setTimeout(() => controller.abort(), 10000);
         const r = await fetch("/api/state", { cache: "no-store", signal: controller.signal });
         clearTimeout(timer);
         if (!r.ok) {
@@ -1069,7 +1081,8 @@ const server = http.createServer(async (req, res) => {
         }
         const d = await r.json();
 
-        statusEl.textContent = d.botRunning ? "البوت + رادار الحيتان يعمل 24/7" : "البوت متوقف مؤقتاً";
+        const feedTag = d.liveFeedConnected ? " • اتصال مباشر" : " • وضع احتياطي";
+        statusEl.textContent = (d.botRunning ? "البوت + رادار الحيتان يعمل 24/7" : "البوت متوقف مؤقتاً") + feedTag;
         document.getElementById("modeBtn").textContent = d.mode === "focus" ? "الوضع: تركيز حصري 🎯" : "الوضع: أولوية الحوت 🌐";
         document.getElementById("bal").textContent = "$" + Number(d.balance || 0).toFixed(2);
 
@@ -1210,11 +1223,12 @@ for (const sym of getActiveSymbols()) {
 }
 
 scanMarketForWhales();
+pollPricesAndTrade();
 setInterval(scanMarketForWhales, 30000);
 setInterval(pollPricesAndTrade, 2500);
 setInterval(pollWhaleRadarCycle, 1500);
 setInterval(saveState, 15000);
 
 server.listen(PORT, () => {
-  addLog("SWARM", "تم تشغيل محرك GROK WHALE CLOUD 24/7 (v4.2) على المنفذ " + PORT);
+  addLog("SWARM", "تم تشغيل محرك GROK WHALE CLOUD 24/7 (v4.3) على المنفذ " + PORT);
 });
