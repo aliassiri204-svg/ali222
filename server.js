@@ -1,5 +1,5 @@
-// GROK QUANT DESK — 24/7 Cloud Engine v4.1 (Node.js)
-// نسخة مصحّحة بدون خطأ Syntax في السطر 291
+// GROK QUANT DESK — 24/7 Cloud Engine v4.2 (Node.js)
+// نسخة كاملة مصحّحة لمعالجة تعليق الواجهة وتأخير استجابة السيرفر المجاني
 
 const http = require("http");
 const fs = require("fs");
@@ -1058,98 +1058,113 @@ const server = http.createServer(async (req, res) => {
     }
 
     async function refresh() {
-      const r = await fetch("/api/state");
-      const d = await r.json();
+      const statusEl = document.getElementById("statusTxt");
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 12000);
+        const r = await fetch("/api/state", { cache: "no-store", signal: controller.signal });
+        clearTimeout(timer);
+        if (!r.ok) {
+          throw new Error("HTTP " + r.status);
+        }
+        const d = await r.json();
 
-      document.getElementById("statusTxt").textContent = d.botRunning ? "البوت + رادار الحيتان يعمل 24/7" : "البوت متوقف مؤقتاً";
-      document.getElementById("modeBtn").textContent = d.mode === "focus" ? "الوضع: تركيز حصري 🎯" : "الوضع: أولوية الحوت 🌐";
-      document.getElementById("bal").textContent = "$" + Number(d.balance || 0).toFixed(2);
+        statusEl.textContent = d.botRunning ? "البوت + رادار الحيتان يعمل 24/7" : "البوت متوقف مؤقتاً";
+        document.getElementById("modeBtn").textContent = d.mode === "focus" ? "الوضع: تركيز حصري 🎯" : "الوضع: أولوية الحوت 🌐";
+        document.getElementById("bal").textContent = "$" + Number(d.balance || 0).toFixed(2);
 
-      const s = d.summaryStats || {};
-      const net = Number(s.netPnl || 0);
-      const netEl = document.getElementById("netPnl");
-      netEl.textContent = "صافي الأداء: " + (net >= 0 ? "+" : "") + "$" + net.toFixed(2);
-      netEl.className = "stat-hint " + (net >= 0 ? "pos" : "neg");
+        const s = d.summaryStats || {};
+        const net = Number(s.netPnl || 0);
+        const netEl = document.getElementById("netPnl");
+        netEl.textContent = "صافي الأداء: " + (net >= 0 ? "+" : "") + "$" + net.toFixed(2);
+        netEl.className = "stat-hint " + (net >= 0 ? "pos" : "neg");
 
-      const wr = typeof s.winRate === "number" ? s.winRate : 0;
-      document.getElementById("st").textContent = d.totalClosed + " | " + wr + "%";
-      document.getElementById("bestSym").textContent = s.bestSymbol ? ("أفضل عملة: " + s.bestSymbol.symbol + " (" + (s.bestSymbol.pnl >= 0 ? "+" : "") + "$" + s.bestSymbol.pnl + ")") : "أفضل عملة: —";
+        const wr = typeof s.winRate === "number" ? s.winRate : 0;
+        document.getElementById("st").textContent = d.totalClosed + " | " + wr + "%";
+        document.getElementById("bestSym").textContent = s.bestSymbol ? ("أفضل عملة: " + s.bestSymbol.symbol + " (" + (s.bestSymbol.pnl >= 0 ? "+" : "") + "$" + s.bestSymbol.pnl + ")") : "أفضل عملة: —";
 
-      const disc = d.discoveredSymbols || [];
-      document.getElementById("discCount").textContent = disc.length + " عملة";
-      document.getElementById("scanTxt").textContent = "الأزواج المراقبة حالياً: " + (d.activeSymbols || []).length + (d.lastMarketScanAt ? " • آخر مسح: " + new Date(d.lastMarketScanAt).toLocaleTimeString("ar-SA") : "");
+        const disc = d.discoveredSymbols || [];
+        document.getElementById("discCount").textContent = disc.length + " عملة";
+        document.getElementById("scanTxt").textContent = "الأزواج المراقبة حالياً: " + (d.activeSymbols || []).length + (d.lastMarketScanAt ? " • آخر مسح: " + new Date(d.lastMarketScanAt).toLocaleTimeString("ar-SA") : "");
 
-      const f = d.focusedWhale;
-      if (f && f.symbol) {
-        document.getElementById("focusedCoin").textContent = f.symbol;
-        document.getElementById("focusedReason").textContent = (f.side === "LONG" ? "تركيز شراء LONG" : "تركيز بيع SHORT") + " • قوة " + f.score;
-        document.getElementById("focusBox").innerHTML =
-          "<div class=\"focus-top\">" +
-            "<div><span class=\"coin-badge\">" + f.symbol + "</span> " + (f.isDiscovered ? "<span class=\"tag-new\">عملة مكتشفة</span>" : "") + "</div>" +
-            "<span class=\"side-pill " + (f.side === "LONG" ? "side-buy" : "side-sell") + "\">" + (f.side === "LONG" ? "شراء LONG" : "بيع SHORT") + "</span>" +
-          "</div>" +
-          "<div class=\"sub\" style=\"margin-top:6px;\">" + (f.reason || "") + "</div>";
-      } else {
-        document.getElementById("focusedCoin").textContent = "تلقائي";
-        document.getElementById("focusedReason").textContent = "بانتظار دخول حوت قوي";
-        document.getElementById("focusBox").innerHTML =
-          "<div class=\"focus-top\"><span class=\"coin-badge\">رادار الحيتان في وضع المسح النشط</span><span class=\"tag-new\">تلقائي</span></div>" +
-          "<div class=\"sub\" style=\"margin-top:6px;\">عند رصد ضخ شراء أو تصريف بيع من حوت، سيركّز البوت تلقائياً على تلك العملة ويتداول في اتجاهها.</div>";
+        const f = d.focusedWhale;
+        if (f && f.symbol) {
+          document.getElementById("focusedCoin").textContent = f.symbol;
+          document.getElementById("focusedReason").textContent = (f.side === "LONG" ? "تركيز شراء LONG" : "تركيز بيع SHORT") + " • قوة " + f.score;
+          document.getElementById("focusBox").innerHTML =
+            "<div class=\"focus-top\">" +
+              "<div><span class=\"coin-badge\">" + f.symbol + "</span> " + (f.isDiscovered ? "<span class=\"tag-new\">عملة مكتشفة</span>" : "") + "</div>" +
+              "<span class=\"side-pill " + (f.side === "LONG" ? "side-buy" : "side-sell") + "\">" + (f.side === "LONG" ? "شراء LONG" : "بيع SHORT") + "</span>" +
+            "</div>" +
+            "<div class=\"sub\" style=\"margin-top:6px;\">" + (f.reason || "") + "</div>";
+        } else {
+          document.getElementById("focusedCoin").textContent = "تلقائي";
+          document.getElementById("focusedReason").textContent = "بانتظار دخول حوت قوي";
+          document.getElementById("focusBox").innerHTML =
+            "<div class=\"focus-top\"><span class=\"coin-badge\">رادار الحيتان في وضع المسح النشط</span><span class=\"tag-new\">تلقائي</span></div>" +
+            "<div class=\"sub\" style=\"margin-top:6px;\">عند رصد ضخ شراء أو تصريف بيع من حوت، سيركّز البوت تلقائياً على تلك العملة ويتداول في اتجاهها.</div>";
+        }
+
+        document.getElementById("discoveredBox").innerHTML = disc.length
+          ? disc.map(x => {
+              const sideArg = (x.priceChangePct24h || 0) >= 0 ? "LONG" : "SHORT";
+              const activeCls = f && f.symbol === x.symbol ? "active" : "";
+              const btnTxt = f && f.symbol === x.symbol ? "مُركّز عليها" : "تركيز هنا";
+              return "<div class=\"whale-item\">" +
+                "<div><div><b>" + x.symbol + "</b> <span class=\"tag-new\">مكتشفة</span></div><div class=\"sub\">" + (x.reason || "") + "</div></div>" +
+                "<button class=\"btn-sm " + activeCls + "\" onclick=\"focusCoin('" + x.symbol + "', '" + sideArg + "')\">" + btnTxt + "</button>" +
+              "</div>";
+            }).join("")
+          : "<div class=\"sub\">جاري مسح السوق لالتقاط العملات النشطة خارج القائمة...</div>";
+
+        const openCards = (d.positions || []).map(p => {
+          const pnl = Number(p.unrealizedPnl || 0);
+          return "<div class=\"trade-card\">" +
+            "<div>" +
+              "<div><b>" + p.symbol + "</b> <span class=\"side-pill " + (p.side === "LONG" ? "side-buy" : "side-sell") + "\">" + (p.side === "LONG" ? "شراء LONG" : "بيع SHORT") + "</span> " + (p.isDiscovered ? "<span class=\"tag-new\">مكتشفة</span>" : "") + "</div>" +
+              "<div class=\"prices-row\">دخول: <b>" + fmtPrice(p.entry) + "</b> • الحالي: <b>" + fmtPrice(p.currentPrice) + "</b> • هدف: <b>" + fmtPrice(p.tp) + "</b></div>" +
+            "</div>" +
+            "<div class=\"pnl-box\"><div class=\"pnl-val " + (pnl >= 0 ? "pos" : "neg") + "\">" + (pnl >= 0 ? "+" : "") + "$" + pnl.toFixed(2) + "</div><div class=\"sub\">نشطة الآن</div></div>" +
+          "</div>";
+        });
+
+        const closedCards = (d.tradeHistory || []).slice(0, 6).map(t => {
+          const pnl = Number(t.pnl || 0);
+          return "<div class=\"trade-card\">" +
+            "<div>" +
+              "<div><b>" + t.symbol + "</b> <span class=\"side-pill " + (t.side === "LONG" ? "side-buy" : "side-sell") + "\">" + (t.side === "LONG" ? "شراء LONG" : "بيع SHORT") + "</span> " + (t.isDiscovered ? "<span class=\"tag-new\">مكتشفة</span>" : "") + "</div>" +
+              "<div class=\"prices-row\">دخول: <b>" + fmtPrice(t.entry) + "</b> • خروج: <b>" + fmtPrice(t.exit) + "</b> • هامش: <b>$" + Number(t.margin || 0).toFixed(2) + "</b></div>" +
+            "</div>" +
+            "<div class=\"pnl-box\"><div class=\"pnl-val " + (pnl >= 0 ? "pos" : "neg") + "\">" + (pnl >= 0 ? "+" : "") + "$" + pnl.toFixed(2) + "</div><div class=\"sub\">" + (t.reason || "") + "</div></div>" +
+          "</div>";
+        });
+
+        const allTrades = [...openCards, ...closedCards];
+        document.getElementById("tradesBox").innerHTML = allTrades.length ? allTrades.join("") : "<div class=\"sub\">لا توجد صفقات مسجلة بعد...</div>";
+
+        const wList = Object.values(d.whaleSignals || {}).filter(Boolean).sort((a, b) => Math.abs(b.whaleScore) - Math.abs(a.whaleScore));
+        document.getElementById("whales").innerHTML = wList.length
+          ? wList.map(w => {
+              const sideGuess = w.whaleScore < 0 ? "SHORT" : "LONG";
+              const isCurFocus = f && f.symbol === w.symbol;
+              return "<div class=\"whale-item\">" +
+                "<div><div><b>" + w.symbol + "</b> " + (w.isDiscovered ? "<span class=\"tag-new\">مكتشفة</span>" : "") + " <span class=\"sub\">(" + fmtPrice(d.prices[w.symbol]) + ")</span></div>" +
+                "<div class=\"sub\">" + w.label + " • قوة: <b>" + w.whaleScore + "</b> • BID " + w.bidPct + "%</div></div>" +
+                "<button class=\"btn-sm " + (isCurFocus ? "active" : "") + "\" onclick=\"focusCoin('" + w.symbol + "', '" + sideGuess + "')\">" + (isCurFocus ? "مُركّز عليها" : "تركيز هنا") + "</button>" +
+              "</div>";
+            }).join("")
+          : "<div class=\"sub\">جاري مسح السيولة...</div>";
+
+        document.getElementById("logs").innerHTML = (d.logs || []).slice(0, 14).map(l =>
+          "<div class=\"log-item\"><span style=\"color:var(--cyan);font-weight:700;\">[" + l.agent + "]</span> " + l.msg + "</div>"
+        ).join("");
+      } catch (err) {
+        if (statusEl) {
+          statusEl.textContent = err.name === "AbortError"
+            ? "تأخر استجابة السيرفر المجاني (جارٍ إعادة المحاولة)..."
+            : "تعذر تحديث البيانات (" + err.message + ") — جاري إعادة المحاولة...";
+        }
       }
-
-      document.getElementById("discoveredBox").innerHTML = disc.length
-        ? disc.map(x => {
-            const sideArg = (x.priceChangePct24h || 0) >= 0 ? "LONG" : "SHORT";
-            const activeCls = f && f.symbol === x.symbol ? "active" : "";
-            const btnTxt = f && f.symbol === x.symbol ? "مُركّز عليها" : "تركيز هنا";
-            return "<div class=\"whale-item\">" +
-              "<div><div><b>" + x.symbol + "</b> <span class=\"tag-new\">مكتشفة</span></div><div class=\"sub\">" + (x.reason || "") + "</div></div>" +
-              "<button class=\"btn-sm " + activeCls + "\" onclick=\"focusCoin('" + x.symbol + "', '" + sideArg + "')\">" + btnTxt + "</button>" +
-            "</div>";
-          }).join("")
-        : "<div class=\"sub\">جاري مسح السوق لالتقاط العملات النشطة خارج القائمة...</div>";
-
-      const openCards = (d.positions || []).map(p => {
-        const pnl = Number(p.unrealizedPnl || 0);
-        return "<div class=\"trade-card\">" +
-          "<div>" +
-            "<div><b>" + p.symbol + "</b> <span class=\"side-pill " + (p.side === "LONG" ? "side-buy" : "side-sell") + "\">" + (p.side === "LONG" ? "شراء LONG" : "بيع SHORT") + "</span> " + (p.isDiscovered ? "<span class=\"tag-new\">مكتشفة</span>" : "") + "</div>" +
-            "<div class=\"prices-row\">دخول: <b>" + fmtPrice(p.entry) + "</b> • الحالي: <b>" + fmtPrice(p.currentPrice) + "</b> • هدف: <b>" + fmtPrice(p.tp) + "</b></div>" +
-          "</div>" +
-          "<div class=\"pnl-box\"><div class=\"pnl-val " + (pnl >= 0 ? "pos" : "neg") + "\">" + (pnl >= 0 ? "+" : "") + "$" + pnl.toFixed(2) + "</div><div class=\"sub\">نشطة الآن</div></div>" +
-        "</div>";
-      });
-
-      const closedCards = (d.tradeHistory || []).slice(0, 6).map(t => {
-        const pnl = Number(t.pnl || 0);
-        return "<div class=\"trade-card\">" +
-          "<div>" +
-            "<div><b>" + t.symbol + "</b> <span class=\"side-pill " + (t.side === "LONG" ? "side-buy" : "side-sell") + "\">" + (t.side === "LONG" ? "شراء LONG" : "بيع SHORT") + "</span> " + (t.isDiscovered ? "<span class=\"tag-new\">مكتشفة</span>" : "") + "</div>" +
-            "<div class=\"prices-row\">دخول: <b>" + fmtPrice(t.entry) + "</b> • خروج: <b>" + fmtPrice(t.exit) + "</b> • هامش: <b>$" + Number(t.margin || 0).toFixed(2) + "</b></div>" +
-          "</div>" +
-          "<div class=\"pnl-box\"><div class=\"pnl-val " + (pnl >= 0 ? "pos" : "neg") + "\">" + (pnl >= 0 ? "+" : "") + "$" + pnl.toFixed(2) + "</div><div class=\"sub\">" + (t.reason || "") + "</div></div>" +
-        "</div>";
-      });
-
-      const allTrades = [...openCards, ...closedCards];
-      document.getElementById("tradesBox").innerHTML = allTrades.length ? allTrades.join("") : "<div class=\"sub\">لا توجد صفقات مسجلة بعد...</div>";
-
-      const wList = Object.values(d.whaleSignals || {}).filter(Boolean).sort((a, b) => Math.abs(b.whaleScore) - Math.abs(a.whaleScore));
-      document.getElementById("whales").innerHTML = wList.length
-        ? wList.map(w => {
-            const sideGuess = w.whaleScore < 0 ? "SHORT" : "LONG";
-            const isCurFocus = f && f.symbol === w.symbol;
-            return "<div class=\"whale-item\">" +
-              "<div><div><b>" + w.symbol + "</b> " + (w.isDiscovered ? "<span class=\"tag-new\">مكتشفة</span>" : "") + " <span class=\"sub\">(" + fmtPrice(d.prices[w.symbol]) + ")</span></div>" +
-              "<div class=\"sub\">" + w.label + " • قوة: <b>" + w.whaleScore + "</b> • BID " + w.bidPct + "%</div></div>" +
-              "<button class=\"btn-sm " + (isCurFocus ? "active" : "") + "\" onclick=\"focusCoin('" + w.symbol + "', '" + sideGuess + "')\">" + (isCurFocus ? "مُركّز عليها" : "تركيز هنا") + "</button>" +
-            "</div>";
-          }).join("")
-        : "<div class=\"sub\">جاري مسح السيولة...</div>";
-
-      document.getElementById("logs").innerHTML = (d.logs || []).slice(0, 14).map(l =>
-        "<div class=\"log-item\"><span style=\"color:var(--cyan);font-weight:700;\">[" + l.agent + "]</span> " + l.msg + "</div>"
-      ).join("");
     }
 
     async function focusCoin(symbol, side) {
@@ -1201,5 +1216,5 @@ setInterval(pollWhaleRadarCycle, 1500);
 setInterval(saveState, 15000);
 
 server.listen(PORT, () => {
-  addLog("SWARM", "تم تشغيل محرك GROK WHALE CLOUD 24/7 (v4.1) على المنفذ " + PORT);
+  addLog("SWARM", "تم تشغيل محرك GROK WHALE CLOUD 24/7 (v4.2) على المنفذ " + PORT);
 });
