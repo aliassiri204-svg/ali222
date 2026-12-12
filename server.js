@@ -23,12 +23,46 @@ const BASE_PRICES = {
   SUIUSDT: 4.25
 };
 
+const BINANCE_BASES = [
+  "https://data-api.binance.vision",
+  "https://api.binance.com",
+  "https://api1.binance.com",
+  "https://api2.binance.com",
+  "https://api3.binance.com"
+];
+
 const discoveredMap = new Map();
+let lastGoodTickers = [];
+let lastGoodTickerAt = 0;
 
 function fetchWithTimeout(url, timeoutMs = 6000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
-  return fetch(url, { signal: controller.signal }).finally(() => clearTimeout(timer));
+  return fetch(url, {
+    signal: controller.signal,
+    headers: {
+      "Accept": "application/json",
+      "User-Agent": "Mozilla/5.0"
+    }
+  }).finally(() => clearTimeout(timer));
+}
+
+async function fetchJsonWithFallback(endpointPath, timeoutMs = 6000) {
+  let lastError = new Error("All endpoints failed");
+  for (const base of BINANCE_BASES) {
+    const url = `${base}${endpointPath}`;
+    try {
+      const res = await fetchWithTimeout(url, timeoutMs);
+      if (!res.ok) {
+        lastError = new Error(`${endpointPath} status ${res.status} on ${base}`);
+        continue;
+      }
+      return await res.json();
+    } catch (err) {
+      lastError = new Error(`${endpointPath} error on ${base}: ${err && err.message ? err.message : err}`);
+    }
+  }
+  throw lastError;
 }
 
 function getActiveSymbols() {
@@ -230,9 +264,21 @@ function computeSummaryStats() {
 
 async function scanMarketForWhales() {
   try {
-    const res = await fetchWithTimeout("https://api.binance.com/api/v3/ticker/24hr", 6500);
-    if (!res.ok) throw new Error("Ticker 24hr status " + res.status);
-    const list = await res.json();
+    let list = null;
+    try {
+      const fresh = await fetchJsonWithFallback("/api/v3/ticker/24hr", 6500);
+      if (Array.isArray(fresh) && fresh.length > 0) {
+        list = fresh;
+        lastGoodTickers = fresh;
+        lastGoodTickerAt = Date.now();
+      }
+    } catch (err) {
+      if (lastGoodTickers.length > 0 && Date.now() - lastGoodTickerAt < 10 * 60 * 1000) {
+        list = lastGoodTickers;
+      } else {
+        throw err;
+      }
+    }
     if (!Array.isArray(list)) return;
 
     const coreSet = new Set(CORE_SYMBOLS);
@@ -317,19 +363,12 @@ async function scanWhaleFlow(symbol) {
   ensureSymbolStructures(symbol);
   const isDiscovered = discoveredMap.has(symbol);
   try {
-    const tradesUrl = "https://api.binance.com/api/v3/trades?symbol=" + encodeURIComponent(symbol) + "&limit=80";
-    const depthUrl = "https://api.binance.com/api/v3/depth?symbol=" + encodeURIComponent(symbol) + "&limit=20";
-    const [tradesRes, depthRes] = await Promise.all([
-      fetchWithTimeout(tradesUrl, 4500),
-      fetchWithTimeout(depthUrl, 4500)
+    const tradesPath = "/api/v3/trades?symbol=" + encodeURIComponent(symbol) + "&limit=80";
+    const depthPath = "/api/v3/depth?symbol=" + encodeURIComponent(symbol) + "&limit=20";
+    const [trades, depth] = await Promise.all([
+      fetchJsonWithFallback(tradesPath, 4500),
+      fetchJsonWithFallback(depthPath, 4500)
     ]);
-
-    if (!tradesRes.ok || !depthRes.ok) {
-      throw new Error("Binance API status error");
-    }
-
-    const trades = await tradesRes.json();
-    const depth = await depthRes.json();
 
     let buyVolUsd = 0;
     let sellVolUsd = 0;
@@ -609,16 +648,15 @@ function pushTick(symbol, price) {
 async function pollPricesAndTrade() {
   const activeSymbols = getActiveSymbols();
   try {
-    const res = await fetchWithTimeout("https://api.binance.com/api/v3/ticker/price", 5000);
-    if (res.ok) {
-      const list = await res.json();
+    const list = await fetchJsonWithFallback("/api/v3/ticker/price", 5000);
+    if (Array.isArray(list)) {
       const map = new Map(list.map(x => [x.symbol, parseFloat(x.price)]));
       for (const sym of activeSymbols) {
         if (map.has(sym)) pushTick(sym, map.get(sym));
       }
       state.liveFeedConnected = true;
     } else {
-      throw new Error("HTTP " + res.status);
+      throw new Error("Invalid price list");
     }
   } catch (e) {
     state.liveFeedConnected = false;
@@ -1073,7 +1111,7 @@ const server = http.createServer(async (req, res) => {
       const statusEl = document.getElementById("statusTxt");
       try {
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 10000);
+        const timer = setTimeout(() => controller.abort(), 12000);
         const r = await fetch("/api/state", { cache: "no-store", signal: controller.signal });
         clearTimeout(timer);
         if (!r.ok) {
@@ -1174,8 +1212,8 @@ const server = http.createServer(async (req, res) => {
       } catch (err) {
         if (statusEl) {
           statusEl.textContent = err.name === "AbortError"
-            ? "تأخر استجابة السيرفر المجاني (جارٍ إعادة المحاولة)..."
-            : "تعذر تحديث البيانات (" + err.message + ") — جاري إعادة المحاولة...";
+            ? "استيقاظ السيرفر المجاني أو بطء الشبكة — جارٍ إعادة المحاولة..."
+            : "تعذر تحديث البيانات (" + err.message + ") — جارٍ إعادة المحاولة...";
         }
       }
     }
