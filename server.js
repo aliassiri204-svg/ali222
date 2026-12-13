@@ -183,7 +183,7 @@ function connectWebSocket() {
         wsRetryTimer=setTimeout(()=>{
           wsRetryTimer=null;
           connectWebSocket();
-        },10000);
+        },15000);
       }
     };
   } catch(e) {
@@ -861,7 +861,7 @@ async function refresh() {
 }
 
 refresh();
-setInterval(refresh,3000);
+setInterval(refresh,5000);
 </script>
 </body>
 </html>`;
@@ -1039,9 +1039,9 @@ server.listen(PORT,"0.0.0.0",()=>{
   setInterval(()=>{
     pollRestPrices();
     tradeCycle();
-  },2500);
+  },4000);
 
-  setInterval(scanMarket,30000);
+  setInterval(scanMarket,35000);
 
   setInterval(()=>{
     const syms=activeSymbols();
@@ -1052,12 +1052,12 @@ server.listen(PORT,"0.0.0.0",()=>{
     whaleCursor++;
 
     scanWhales(s);
-  },1800);
+  },3500);
 
   setInterval(()=>{
-    connectWebSocket();
+    if(!fallbackModeActive) connectWebSocket();
     saveState();
-  },15000);
+  },30000);
 });
 
 process.on("uncaughtException",e=>console.error("Uncaught exception:",e));
