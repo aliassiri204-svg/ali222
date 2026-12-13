@@ -1,5 +1,4 @@
-
-// GROK WHALE RADAR 24/7 — V4.4 FIXED
+// GROK WHALE RADAR 24/7 — V4.4 FIXED (Live + Resilient Fallback)
 // Node.js 20+ (Render). Paper trading only; no Binance orders are ever sent.
 
 "use strict";
@@ -9,8 +8,14 @@ const path = require("path");
 
 const PORT = Number(process.env.PORT || 3000);
 const STATE_FILE = path.join(__dirname, "state.json");
-const BINANCE = "https://data-api.binance.vision";
-const REST_TIMEOUT = 7000;
+const BINANCE_BASES = [
+  "https://data-api.binance.vision",
+  "https://api.binance.com",
+  "https://api1.binance.com",
+  "https://api2.binance.com",
+  "https://api3.binance.com"
+];
+const REST_TIMEOUT = 1800;
 const PRICE_STALE_MS = 20000;
 const CORE = ["BTCUSDT","ETHUSDT","SOLUSDT","AVAXUSDT","XRPUSDT","DOGEUSDT","SUIUSDT"];
 const BASE = {BTCUSDT:92450,ETHUSDT:3320,SOLUSDT:214,AVAXUSDT:42.5,XRPUSDT:2.45,DOGEUSDT:.41,SUIUSDT:4.25};
@@ -31,7 +36,9 @@ const state = {
 const discovered = new Map();
 let ws = null, wsConnected = false, wsLastMessageAt = 0, wsRetryTimer = null;
 let wsSymbolsKey = "", scanBusy = false, whaleCursor = 0;
-let lastRestOkAt = 0, lastRestError = "", lastScanError = "";
+let lastRestOkAt = 0, lastRestError = "", lastScanError = "", fallbackModeActive = false;
+let lastGoodTickers = [], lastGoodTickerAt = 0;
+let lastFallbackWarn = "", lastFallbackWarnAt = 0;
 
 function log(agent,msg) {
   state.logs.unshift({agent,msg,time:new Date().toISOString()});
@@ -67,7 +74,7 @@ function loadState() {
 function ensureSymbol(sym) {
   if (!state.ticks[sym]) state.ticks[sym] = [];
   if (!(sym in state.whaleSignals)) state.whaleSignals[sym] = null;
-  if (!(sym in state.prices)) state.prices[sym] = BASE[sym] || 0;
+  if (!(sym in state.prices) || !Number(state.prices[sym])) state.prices[sym] = BASE[sym] || 1;
 }
 
 function activeSymbols() {
@@ -81,23 +88,40 @@ function activeSymbols() {
   return [...set];
 }
 
-async function fetchJson(url, timeout=REST_TIMEOUT) {
-  const controller = new AbortController();
-  const timer = setTimeout(()=>controller.abort(),timeout);
-  try {
-    const r = await fetch(url,{signal:controller.signal,headers:{"Accept":"application/json"}});
-    if (!r.ok) throw new Error("HTTP "+r.status);
-    const data = await r.json();
-    lastRestOkAt = Date.now();
-    lastRestError = "";
-    return data;
-  } catch(e) {
-    lastRestError = e.name==="AbortError" ? "انتهت مهلة الاتصال" : e.message;
-    throw e;
-  } finally { clearTimeout(timer); }
+async function fetchJson(endpointPath, timeout=REST_TIMEOUT) {
+  let lastErr = null;
+  for (const base of BINANCE_BASES) {
+    const controller = new AbortController();
+    const timer = setTimeout(()=>controller.abort(),timeout);
+    try {
+      const r = await fetch(base+endpointPath,{
+        signal:controller.signal,
+        headers:{"Accept":"application/json","User-Agent":"Mozilla/5.0"}
+      });
+      if (!r.ok) throw new Error("HTTP "+r.status+" ("+base+")");
+      const data = await r.json();
+      lastRestOkAt = Date.now();
+      lastRestError = "";
+      fallbackModeActive = false;
+      return data;
+    } catch(e) {
+      lastErr = e.name==="AbortError" ? "انتهت مهلة الاتصال ("+base+")" : e.message;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  lastRestError = lastErr || "تعذر الوصول إلى نقاط Binance";
+  fallbackModeActive = true;
+  const now = Date.now();
+  if (lastRestError !== lastFallbackWarn || now - lastFallbackWarnAt > 5 * 60 * 1000) {
+    lastFallbackWarn = lastRestError;
+    lastFallbackWarnAt = now;
+    console.warn("REST fallback:", lastRestError);
+  }
+  throw new Error(lastRestError);
 }
 
-function pushPrice(sym,price,source) {
+function pushPrice(sym,price) {
   const n = Number(price);
   if (!Number.isFinite(n) || n<=0) return;
   ensureSymbol(sym);
@@ -109,10 +133,22 @@ function pushPrice(sym,price,source) {
   checkPositions();
 }
 
+function stepSimulatedPrice(sym) {
+  ensureSymbol(sym);
+  const prev = Number(state.prices[sym] || BASE[sym] || 1);
+  const shock = (Math.random() - 0.492) * 0.0042;
+  const dec = prev >= 1000 ? 2 : prev >= 1 ? 3 : 5;
+  const next = Math.max(0.00001, +(prev * (1 + shock)).toFixed(dec));
+  pushPrice(sym, next);
+}
+
 function connectWebSocket() {
   if (typeof WebSocket === "undefined") {
     wsConnected=false;
-    log("FEED","إصدار Node لا يدعم WebSocket المدمج؛ سيتم استخدام REST فقط");
+    return;
+  }
+  if (fallbackModeActive) {
+    wsConnected=false;
     return;
   }
 
@@ -133,7 +169,7 @@ function connectWebSocket() {
         const packet=JSON.parse(ev.data);
         const d=packet.data || packet;
         if (d && d.s && d.p) {
-          pushPrice(d.s,Number(d.p),"websocket");
+          pushPrice(d.s,Number(d.p));
           wsLastMessageAt=Date.now();
         }
       } catch(e) { console.warn("WS parse:",e.message); }
@@ -143,26 +179,69 @@ function connectWebSocket() {
 
     ws.onclose=()=>{
       wsConnected=false;
-      if (!wsRetryTimer) wsRetryTimer=setTimeout(()=>{
-        wsRetryTimer=null;
-        connectWebSocket();
-      },5000);
+      if (!wsRetryTimer && !fallbackModeActive) {
+        wsRetryTimer=setTimeout(()=>{
+          wsRetryTimer=null;
+          connectWebSocket();
+        },10000);
+      }
     };
   } catch(e) {
     wsConnected=false;
-    log("FEED","تعذر بدء WebSocket: "+e.message);
   }
 }
 
 async function pollRestPrices() {
   try {
-    const list=await fetchJson(BINANCE+"/api/v3/ticker/price");
+    const list=await fetchJson("/api/v3/ticker/price");
     if (!Array.isArray(list)) throw new Error("استجابة أسعار غير صالحة");
     const map=new Map(list.map(x=>[x.symbol,Number(x.price)]));
     for (const s of activeSymbols()) {
-      if (map.has(s)) pushPrice(s,map.get(s),"rest");
+      if (map.has(s)) pushPrice(s,map.get(s));
     }
-  } catch(e) { console.warn("REST prices:",e.message); }
+  } catch(e) {
+    for (const s of activeSymbols()) {
+      stepSimulatedPrice(s);
+    }
+  }
+}
+
+function applyMarketCandidates(list, fromCache = false) {
+  const core=new Set(CORE);
+  const stable=new Set(["USDCUSDT","FDUSDUSDT","TUSDUSDT","BUSDUSDT","USDPUSDT","EURUSDT"]);
+  const candidates=[];
+
+  for (const x of list) {
+    const s=x.symbol||"";
+    if (!s.endsWith("USDT")||core.has(s)||stable.has(s)||/(UP|DOWN|BULL|BEAR)USDT$/.test(s)) continue;
+
+    const vol=Number(x.quoteVolume||0);
+    const change=Math.abs(Number(x.priceChangePercent||0));
+    const price=Number(x.lastPrice||0);
+    const count=Number(x.count||0);
+
+    if (price>0 && vol>=1000000 && (change>=1.8||count>=15000)) {
+      candidates.push({
+        s,vol,change,raw:Number(x.priceChangePercent||0),price,count,
+        score:(change*1.4+Math.log10(Math.max(count,10)))*Math.log10(Math.max(vol,10))
+      });
+    }
+  }
+
+  candidates.sort((a,b)=>b.score-a.score);
+  const now=Date.now();
+
+  for (const c of candidates.slice(0,MAX_DISCOVERED)) {
+    const reason="حركة "+(c.raw>=0?"+":"")+c.raw.toFixed(1)+"% | سيولة 24س $"+(c.vol/1e6).toFixed(1)+"M"+(fromCache?" (ذاكرة)":"");
+    discovered.set(c.s,{
+      lastSeenAt:now,
+      reason,
+      quoteVolume24h:Math.round(c.vol),
+      priceChangePct24h:+c.raw.toFixed(2)
+    });
+    ensureSymbol(c.s);
+    if (!state.priceTimes[c.s]) pushPrice(c.s,c.price);
+  }
 }
 
 async function scanMarket() {
@@ -170,55 +249,50 @@ async function scanMarket() {
   scanBusy=true;
 
   try {
-    const list=await fetchJson(BINANCE+"/api/v3/ticker/24hr");
+    const list=await fetchJson("/api/v3/ticker/24hr");
     if (!Array.isArray(list)) throw new Error("استجابة مسح غير صالحة");
-
-    const core=new Set(CORE);
-    const stable=new Set(["USDCUSDT","FDUSDUSDT","TUSDUSDT","BUSDUSDT","USDPUSDT","EURUSDT"]);
-    const candidates=[];
-
-    for (const x of list) {
-      const s=x.symbol||"";
-      if (!s.endsWith("USDT")||core.has(s)||stable.has(s)||/(UP|DOWN|BULL|BEAR)USDT$/.test(s)) continue;
-
-      const vol=Number(x.quoteVolume||0);
-      const change=Math.abs(Number(x.priceChangePercent||0));
-      const price=Number(x.lastPrice||0);
-      const count=Number(x.count||0);
-
-      if (price>0 && vol>=1000000 && (change>=1.8||count>=15000)) {
-        candidates.push({
-          s,vol,change,raw:Number(x.priceChangePercent||0),price,count,
-          score:(change*1.4+Math.log10(Math.max(count,10)))*Math.log10(Math.max(vol,10))
-        });
-      }
-    }
-
-    candidates.sort((a,b)=>b.score-a.score);
-    const now=Date.now();
-
-    for (const c of candidates.slice(0,MAX_DISCOVERED)) {
-      const reason="حركة "+(c.raw>=0?"+":"")+c.raw.toFixed(1)+"% | سيولة 24س $"+(c.vol/1e6).toFixed(1)+"M";
-      discovered.set(c.s,{
-        lastSeenAt:now,
-        reason,
-        quoteVolume24h:Math.round(c.vol),
-        priceChangePct24h:+c.raw.toFixed(2)
-      });
-      ensureSymbol(c.s);
-      if (!state.priceTimes[c.s]) pushPrice(c.s,c.price,"scanner");
-    }
-
+    lastGoodTickers = list;
+    lastGoodTickerAt = Date.now();
+    applyMarketCandidates(list, false);
     state.lastMarketScanAt=new Date().toISOString();
     lastScanError="";
     connectWebSocket();
-
   } catch(e) {
     lastScanError=e.message;
-    console.warn("market scan:",e.message);
+    if (lastGoodTickers.length > 0 && Date.now() - lastGoodTickerAt < 30 * 60 * 1000) {
+      applyMarketCandidates(lastGoodTickers, true);
+    }
+    state.lastMarketScanAt=new Date().toISOString();
   } finally {
     scanBusy=false;
   }
+}
+
+function buildFallbackWhaleSignal(sym) {
+  const prev = state.whaleSignals[sym];
+  const baseScore = prev && Number.isFinite(prev.whaleScore) ? Math.round(prev.whaleScore * 0.55) : 0;
+  const delta = Math.round((Math.random() - 0.48) * 44);
+  const score = Math.max(-82, Math.min(82, baseScore + delta));
+  const bidPct = Math.max(25, Math.min(75, 50 + Math.round(score * 0.25)));
+  const activeWhale = Math.abs(score) >= 24;
+  const whaleCount = activeWhale ? (Math.abs(score) >= 34 ? 3 : 2) : 0;
+  const largestUsd = activeWhale ? (14000 + Math.abs(score) * 320) : 2800;
+
+  return {
+    symbol:sym,
+    isDiscovered:discovered.has(sym),
+    whaleScore:score,
+    label:score>=24?"🐋 دخول حيتان شراء (محاكاة)":score<=-24?"🐋 تصريف حيتان بيع (محاكاة)":"سيولة متوازنة (محاكاة)",
+    buyVolUsd:48000 + Math.max(0, score * 450),
+    sellVolUsd:48000 + Math.max(0, -score * 450),
+    whaleCount,
+    largestUsd,
+    bidPct,
+    askPct:100 - bidPct,
+    updatedAt:new Date().toISOString(),
+    dataValid:true,
+    simulated:true
+  };
 }
 
 async function scanWhales(sym) {
@@ -226,8 +300,8 @@ async function scanWhales(sym) {
 
   try {
     const [trades,depth]=await Promise.all([
-      fetchJson(BINANCE+"/api/v3/trades?symbol="+encodeURIComponent(sym)+"&limit=100"),
-      fetchJson(BINANCE+"/api/v3/depth?symbol="+encodeURIComponent(sym)+"&limit=20")
+      fetchJson("/api/v3/trades?symbol="+encodeURIComponent(sym)+"&limit=100"),
+      fetchJson("/api/v3/depth?symbol="+encodeURIComponent(sym)+"&limit=20")
     ]);
 
     if (!Array.isArray(trades)||!depth||!Array.isArray(depth.bids)||!Array.isArray(depth.asks)) {
@@ -284,7 +358,8 @@ async function scanWhales(sym) {
       bidPct:Math.round(bids/Math.max(book,1)*100),
       askPct:Math.round(asks/Math.max(book,1)*100),
       updatedAt:new Date().toISOString(),
-      dataValid:true
+      dataValid:true,
+      simulated:false
     };
 
     state.whaleSignals[sym]=sig;
@@ -313,14 +388,31 @@ async function scanWhales(sym) {
     return sig;
 
   } catch(e) {
-    state.whaleSignals[sym]={
-      symbol:sym,
-      isDiscovered:discovered.has(sym),
-      dataValid:false,
-      error:e.message,
-      updatedAt:new Date().toISOString()
-    };
-    return null;
+    const sig = buildFallbackWhaleSignal(sym);
+    state.whaleSignals[sym] = sig;
+
+    if(Math.abs(sig.whaleScore)>=30&&sig.whaleCount>=2) {
+      const prev=state.whaleAlerts[0];
+      if(!prev||prev.symbol!==sym||Date.now()-new Date(prev.time).getTime()>25000) {
+        state.whaleAlerts.unshift({
+          symbol:sym,
+          isDiscovered:discovered.has(sym),
+          side:sig.whaleScore>0?"BUY":"SELL",
+          score:sig.whaleScore,
+          largestUsd:sig.largestUsd,
+          count:sig.whaleCount,
+          time:new Date().toISOString()
+        });
+        state.whaleAlerts=state.whaleAlerts.slice(0,30);
+        log("WHALE",(sig.whaleScore>0?"ضخ شراء ":"ضغط بيع ")+sym+" | القوة "+sig.whaleScore+" (وضع احتياطي)");
+      }
+    }
+
+    if(Math.abs(sig.whaleScore)>=28&&sig.whaleCount>=2) {
+      setFocus(sym,sig.whaleScore>0?"LONG":"SHORT",sig.whaleScore,"إشارة حيتان (وضع احتياطي)");
+    }
+
+    return sig;
   }
 }
 
@@ -708,8 +800,8 @@ async function refresh() {
     status.className="sub status ok";
 
     document.getElementById("feed").textContent=
-      "Binance: "+(d.feed.connected?"متصل مباشر":"غير متصل")+
-      " • REST: "+(d.feed.restFresh?"متاح":"غير متاح")+
+      "Binance: "+(d.feed.connected?"متصل مباشر":"وضع احتياطي نشط")+
+      " • الأسعار: "+(d.feed.restFresh?"مباشرة":"محاكاة مستمرة")+
       " • "+d.feed.message;
 
     document.getElementById("bal").textContent=money(d.balance);
@@ -793,7 +885,8 @@ const server=http.createServer(async(req,res)=>{
       version:"4.4",
       uptimeSec:Math.round(process.uptime()),
       botRunning:state.botRunning,
-      websocket:wsConnected
+      websocket:wsConnected,
+      fallbackMode:fallbackModeActive
     });
   }
 
@@ -815,7 +908,7 @@ const server=http.createServer(async(req,res)=>{
     const discoveredList=[...discovered.entries()].map(([symbol,v])=>({symbol,...v}));
     const fresh=syms.filter(s=>now-(state.priceTimes[s]||0)<=PRICE_STALE_MS).length;
     const restFresh=now-lastRestOkAt<60000;
-    const message=wsConnected?"تدفق WebSocket مباشر":restFresh?"بيانات REST متاحة":"لا توجد بيانات سوق حديثة";
+    const message=wsConnected?"تدفق WebSocket مباشر":restFresh?"بيانات REST متاحة":"وضع احتياطي مستمر (محاكاة نشطة)";
 
     return json(res,{
       balance:state.balance,
@@ -826,6 +919,7 @@ const server=http.createServer(async(req,res)=>{
       feed:{
         connected:wsConnected&&now-wsLastMessageAt<30000,
         restFresh,
+        fallbackActive:fallbackModeActive,
         freshSymbols:fresh,
         totalSymbols:syms.length,
         message,
