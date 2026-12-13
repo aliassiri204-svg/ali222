@@ -1117,7 +1117,7 @@ const server = http.createServer(async (req, res) => {
       const statusEl = document.getElementById("statusTxt");
       try {
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 12000);
+        const timer = setTimeout(() => controller.abort(), 25000);
         const r = await fetch("/api/state", { cache: "no-store", signal: controller.signal });
         clearTimeout(timer);
         if (!r.ok) {
