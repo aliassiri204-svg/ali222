@@ -1,4 +1,4 @@
-// GROK WHALE RADAR 24/7 — V4.4 FIXED (Live + Resilient Fallback)
+// GROK WHALE RADAR 24/7 — V4.4 FIXED (Live + CoinGecko Fallback + Safe Sim)
 // Node.js 20+ (Render). Paper trading only; no Binance orders are ever sent.
 
 "use strict";
@@ -15,8 +15,17 @@ const BINANCE_BASES = [
   "https://api2.binance.com",
   "https://api3.binance.com"
 ];
-const REST_TIMEOUT = 1800;
-const PRICE_STALE_MS = 20000;
+const COINGECKO_IDS = {
+  BTCUSDT: "bitcoin",
+  ETHUSDT: "ethereum",
+  SOLUSDT: "solana",
+  AVAXUSDT: "avalanche-2",
+  XRPUSDT: "ripple",
+  DOGEUSDT: "dogecoin",
+  SUIUSDT: "sui"
+};
+const REST_TIMEOUT = 2200;
+const PRICE_STALE_MS = 25000;
 const CORE = ["BTCUSDT","ETHUSDT","SOLUSDT","AVAXUSDT","XRPUSDT","DOGEUSDT","SUIUSDT"];
 const BASE = {BTCUSDT:92450,ETHUSDT:3320,SOLUSDT:214,AVAXUSDT:42.5,XRPUSDT:2.45,DOGEUSDT:.41,SUIUSDT:4.25};
 const MAX_DISCOVERED = 10;
@@ -36,7 +45,8 @@ const state = {
 const discovered = new Map();
 let ws = null, wsConnected = false, wsLastMessageAt = 0, wsRetryTimer = null;
 let wsSymbolsKey = "", scanBusy = false, whaleCursor = 0;
-let lastRestOkAt = 0, lastRestError = "", lastScanError = "", fallbackModeActive = false;
+let lastRestOkAt = 0, lastExternalPriceOkAt = 0, priceSourceLabel = "محاكاة آمنة";
+let lastRestError = "", lastScanError = "", fallbackModeActive = false;
 let lastGoodTickers = [], lastGoodTickerAt = 0;
 let lastFallbackWarn = "", lastFallbackWarnAt = 0;
 
@@ -101,6 +111,8 @@ async function fetchJson(endpointPath, timeout=REST_TIMEOUT) {
       if (!r.ok) throw new Error("HTTP "+r.status+" ("+base+")");
       const data = await r.json();
       lastRestOkAt = Date.now();
+      lastExternalPriceOkAt = Date.now();
+      priceSourceLabel = "Binance مباشر";
       lastRestError = "";
       fallbackModeActive = false;
       return data;
@@ -121,6 +133,36 @@ async function fetchJson(endpointPath, timeout=REST_TIMEOUT) {
   throw new Error(lastRestError);
 }
 
+async function fetchCoinGeckoPrices(syms) {
+  const mapped = syms.map(s => ({ s, id: COINGECKO_IDS[s] })).filter(x => x.id);
+  if (!mapped.length) return new Map();
+
+  const idsParam = [...new Set(mapped.map(x => x.id))].join(",");
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 3500);
+  try {
+    const url = "https://api.coingecko.com/api/v3/simple/price?ids=" + encodeURIComponent(idsParam) + "&vs_currencies=usd";
+    const r = await fetch(url, {
+      signal: controller.signal,
+      headers: { "Accept": "application/json", "User-Agent": "Mozilla/5.0" }
+    });
+    if (!r.ok) throw new Error("CoinGecko HTTP " + r.status);
+    const data = await r.json();
+    const out = new Map();
+    for (const item of mapped) {
+      const usd = data && data[item.id] && Number(data[item.id].usd);
+      if (Number.isFinite(usd) && usd > 0) out.set(item.s, usd);
+    }
+    if (out.size > 0) {
+      lastExternalPriceOkAt = Date.now();
+      priceSourceLabel = "CoinGecko حقيقي";
+    }
+    return out;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 function pushPrice(sym,price) {
   const n = Number(price);
   if (!Number.isFinite(n) || n<=0) return;
@@ -136,10 +178,16 @@ function pushPrice(sym,price) {
 function stepSimulatedPrice(sym) {
   ensureSymbol(sym);
   const prev = Number(state.prices[sym] || BASE[sym] || 1);
-  const shock = (Math.random() - 0.492) * 0.0042;
+  const anchor = Number(BASE[sym] || prev);
+  // حركة مضبوطة (±0.12%) مع إرجاع لطيف نحو السعر المرجعي لمنع الهبوط المتطرف
+  const meanRevert = ((anchor - prev) / Math.max(anchor, 1e-9)) * 0.08;
+  const shock = (Math.random() - 0.5) * 0.0024 + meanRevert;
+  let next = prev * (1 + shock);
+  const minBound = anchor * 0.85;
+  const maxBound = anchor * 1.15;
+  next = Math.max(minBound, Math.min(maxBound, next));
   const dec = prev >= 1000 ? 2 : prev >= 1 ? 3 : 5;
-  const next = Math.max(0.00001, +(prev * (1 + shock)).toFixed(dec));
-  pushPrice(sym, next);
+  pushPrice(sym, +next.toFixed(dec));
 }
 
 function connectWebSocket() {
@@ -162,7 +210,7 @@ function connectWebSocket() {
 
   try {
     ws = new WebSocket("wss://stream.binance.com:9443/stream?streams="+streams);
-    ws.onopen=()=>{ wsConnected=true; log("FEED","تم الاتصال المباشر بـ Binance WebSocket"); };
+    ws.onopen=()=>{ wsConnected=true; priceSourceLabel="Binance WebSocket"; log("FEED","تم الاتصال المباشر بـ Binance WebSocket"); };
 
     ws.onmessage=(ev)=>{
       try {
@@ -192,15 +240,33 @@ function connectWebSocket() {
 }
 
 async function pollRestPrices() {
+  const syms = activeSymbols();
   try {
     const list=await fetchJson("/api/v3/ticker/price");
     if (!Array.isArray(list)) throw new Error("استجابة أسعار غير صالحة");
     const map=new Map(list.map(x=>[x.symbol,Number(x.price)]));
-    for (const s of activeSymbols()) {
+    for (const s of syms) {
       if (map.has(s)) pushPrice(s,map.get(s));
+      else stepSimulatedPrice(s);
     }
   } catch(e) {
-    for (const s of activeSymbols()) {
+    try {
+      const cgMap = await fetchCoinGeckoPrices(syms);
+      if (cgMap.size > 0) {
+        for (const s of syms) {
+          if (cgMap.has(s)) {
+            const dec = cgMap.get(s) >= 1000 ? 2 : cgMap.get(s) >= 1 ? 3 : 5;
+            pushPrice(s, +cgMap.get(s).toFixed(dec));
+          } else {
+            stepSimulatedPrice(s);
+          }
+        }
+        return;
+      }
+    } catch(_) {}
+
+    priceSourceLabel = "محاكاة آمنة";
+    for (const s of syms) {
       stepSimulatedPrice(s);
     }
   }
@@ -683,7 +749,7 @@ body{margin:0;padding:14px;font-family:-apple-system,BlinkMacSystemFont,"Segoe U
     <div>
       <div class="title">GROK WHALE RADAR 24/7</div>
       <div id="status" class="sub status">جارٍ فحص اتصال الخادم...</div>
-      <div id="feed" class="sub">جارٍ فحص اتصال Binance...</div>
+      <div id="feed" class="sub">جارٍ فحص مصدر الأسعار...</div>
     </div>
   </div>
   <div class="actions">
@@ -735,7 +801,7 @@ body{margin:0;padding:14px;font-family:-apple-system,BlinkMacSystemFont,"Segoe U
 
 <section class="card">
   <div class="cardhead">🐋 رادار تدفق السيولة والحيتان</div>
-  <div id="whales" class="sub">بانتظار بيانات Binance...</div>
+  <div id="whales" class="sub">بانتظار بيانات السيولة...</div>
 </section>
 
 <section class="card">
@@ -800,8 +866,7 @@ async function refresh() {
     status.className="sub status ok";
 
     document.getElementById("feed").textContent=
-      "Binance: "+(d.feed.connected?"متصل مباشر":"وضع احتياطي نشط")+
-      " • الأسعار: "+(d.feed.restFresh?"مباشرة":"محاكاة مستمرة")+
+      "المصدر: "+(d.feed.priceSource || "محاكاة آمنة")+
       " • "+d.feed.message;
 
     document.getElementById("bal").textContent=money(d.balance);
@@ -886,7 +951,8 @@ const server=http.createServer(async(req,res)=>{
       uptimeSec:Math.round(process.uptime()),
       botRunning:state.botRunning,
       websocket:wsConnected,
-      fallbackMode:fallbackModeActive
+      fallbackMode:fallbackModeActive,
+      priceSource:priceSourceLabel
     });
   }
 
@@ -908,7 +974,8 @@ const server=http.createServer(async(req,res)=>{
     const discoveredList=[...discovered.entries()].map(([symbol,v])=>({symbol,...v}));
     const fresh=syms.filter(s=>now-(state.priceTimes[s]||0)<=PRICE_STALE_MS).length;
     const restFresh=now-lastRestOkAt<60000;
-    const message=wsConnected?"تدفق WebSocket مباشر":restFresh?"بيانات REST متاحة":"وضع احتياطي مستمر (محاكاة نشطة)";
+    const externalFresh=now-lastExternalPriceOkAt<120000;
+    const message=wsConnected?"تدفق WebSocket مباشر":restFresh?"بيانات REST متاحة":externalFresh?"أسعار حقيقية عبر CoinGecko":"وضع احتياطي آمن (محاكاة مضبوطة)";
 
     return json(res,{
       balance:state.balance,
@@ -919,6 +986,8 @@ const server=http.createServer(async(req,res)=>{
       feed:{
         connected:wsConnected&&now-wsLastMessageAt<30000,
         restFresh,
+        externalFresh,
+        priceSource:priceSourceLabel,
         fallbackActive:fallbackModeActive,
         freshSymbols:fresh,
         totalSymbols:syms.length,
