@@ -37,7 +37,7 @@ let lastGoodTickerAt = 0;
 let lastFallbackErrMsg = "";
 let lastFallbackErrAt = 0;
 
-function fetchWithTimeout(url, timeoutMs = 6000) {
+function fetchWithTimeout(url, timeoutMs = 1500) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   return fetch(url, {
@@ -49,7 +49,7 @@ function fetchWithTimeout(url, timeoutMs = 6000) {
   }).finally(() => clearTimeout(timer));
 }
 
-async function fetchJsonWithFallback(endpointPath, timeoutMs = 5000) {
+async function fetchJsonWithFallback(endpointPath, timeoutMs = 1500) {
   let lastError = null;
   for (const base of BINANCE_BASES) {
     const url = `${base}${endpointPath}`;
@@ -273,7 +273,7 @@ function computeSummaryStats() {
 
 async function scanMarketForWhales() {
   try {
-    const fresh = await fetchJsonWithFallback("/api/v3/ticker/24hr", 6500);
+    const fresh = await fetchJsonWithFallback("/api/v3/ticker/24hr", 1500);
     let list = null;
 
     if (Array.isArray(fresh) && fresh.length > 0) {
@@ -372,8 +372,8 @@ async function scanWhaleFlow(symbol) {
     const tradesPath = "/api/v3/trades?symbol=" + encodeURIComponent(symbol) + "&limit=80";
     const depthPath = "/api/v3/depth?symbol=" + encodeURIComponent(symbol) + "&limit=20";
     const [trades, depth] = await Promise.all([
-      fetchJsonWithFallback(tradesPath, 4500),
-      fetchJsonWithFallback(depthPath, 4500)
+      fetchJsonWithFallback(tradesPath, 1500),
+      fetchJsonWithFallback(depthPath, 1500)
     ]);
 
     let buyVolUsd = 0;
@@ -654,7 +654,7 @@ function pushTick(symbol, price) {
 async function pollPricesAndTrade() {
   const activeSymbols = getActiveSymbols();
   try {
-    const list = await fetchJsonWithFallback("/api/v3/ticker/price", 5000);
+    const list = await fetchJsonWithFallback("/api/v3/ticker/price", 1500);
     if (Array.isArray(list) && list.length > 0) {
       const map = new Map(list.map(x => [x.symbol, parseFloat(x.price)]));
       for (const sym of activeSymbols) {
