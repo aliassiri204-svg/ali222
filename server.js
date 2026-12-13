@@ -34,6 +34,8 @@ const BINANCE_BASES = [
 const discoveredMap = new Map();
 let lastGoodTickers = [];
 let lastGoodTickerAt = 0;
+let lastFallbackErrMsg = "";
+let lastFallbackErrAt = 0;
 
 function fetchWithTimeout(url, timeoutMs = 6000) {
   const controller = new AbortController();
@@ -47,22 +49,29 @@ function fetchWithTimeout(url, timeoutMs = 6000) {
   }).finally(() => clearTimeout(timer));
 }
 
-async function fetchJsonWithFallback(endpointPath, timeoutMs = 6000) {
-  let lastError = new Error("All endpoints failed");
+async function fetchJsonWithFallback(endpointPath, timeoutMs = 5000) {
+  let lastError = null;
   for (const base of BINANCE_BASES) {
     const url = `${base}${endpointPath}`;
     try {
       const res = await fetchWithTimeout(url, timeoutMs);
       if (!res.ok) {
-        lastError = new Error(`${endpointPath} status ${res.status} on ${base}`);
+        lastError = `${endpointPath} status ${res.status} on ${base}`;
         continue;
       }
+      lastFallbackErrMsg = "";
       return await res.json();
     } catch (err) {
-      lastError = new Error(`${endpointPath} error on ${base}: ${err && err.message ? err.message : err}`);
+      lastError = `${endpointPath} error on ${base}: ${err && err.message ? err.message : err}`;
     }
   }
-  throw lastError;
+  const now = Date.now();
+  if (lastError && (lastError !== lastFallbackErrMsg || now - lastFallbackErrAt > 5 * 60 * 1000)) {
+    lastFallbackErrMsg = lastError;
+    lastFallbackErrAt = now;
+    console.warn("Fallback unavailable:", lastError);
+  }
+  return null;
 }
 
 function getActiveSymbols() {
@@ -264,22 +273,21 @@ function computeSummaryStats() {
 
 async function scanMarketForWhales() {
   try {
+    const fresh = await fetchJsonWithFallback("/api/v3/ticker/24hr", 6500);
     let list = null;
-    try {
-      const fresh = await fetchJsonWithFallback("/api/v3/ticker/24hr", 6500);
-      if (Array.isArray(fresh) && fresh.length > 0) {
-        list = fresh;
-        lastGoodTickers = fresh;
-        lastGoodTickerAt = Date.now();
-      }
-    } catch (err) {
-      if (lastGoodTickers.length > 0 && Date.now() - lastGoodTickerAt < 10 * 60 * 1000) {
-        list = lastGoodTickers;
-      } else {
-        throw err;
-      }
+
+    if (Array.isArray(fresh) && fresh.length > 0) {
+      list = fresh;
+      lastGoodTickers = fresh;
+      lastGoodTickerAt = Date.now();
+    } else if (lastGoodTickers.length > 0 && Date.now() - lastGoodTickerAt < 10 * 60 * 1000) {
+      list = lastGoodTickers;
     }
-    if (!Array.isArray(list)) return;
+
+    state.lastMarketScanAt = new Date().toISOString();
+    if (!Array.isArray(list) || list.length === 0) {
+      return;
+    }
 
     const coreSet = new Set(CORE_SYMBOLS);
     const ignoredStable = new Set(["USDCUSDT", "FDUSDUSDT", "TUSDUSDT", "BUSDUSDT", "USDPUSDT", "EURUSDT"]);
@@ -351,8 +359,6 @@ async function scanMarketForWhales() {
         }
       }
     }
-
-    state.lastMarketScanAt = new Date().toISOString();
   } catch (err) {
     state.lastMarketScanAt = new Date().toISOString();
     console.error("Market scan failed:", err.message);
@@ -405,8 +411,8 @@ async function scanWhaleFlow(symbol) {
 
     let bidWallUsd = 0;
     let askWallUsd = 0;
-    for (const [p, q] of (depth.bids || [])) bidWallUsd += parseFloat(p) * parseFloat(q);
-    for (const [p, q] of (depth.asks || [])) askWallUsd += parseFloat(p) * parseFloat(q);
+    for (const [p, q] of ((depth && depth.bids) || [])) bidWallUsd += parseFloat(p) * parseFloat(q);
+    for (const [p, q] of ((depth && depth.asks) || [])) askWallUsd += parseFloat(p) * parseFloat(q);
 
     const totalFlow = buyVolUsd + sellVolUsd;
     const flowRatio = totalFlow > 0 ? (buyVolUsd - sellVolUsd) / totalFlow : 0;
@@ -649,7 +655,7 @@ async function pollPricesAndTrade() {
   const activeSymbols = getActiveSymbols();
   try {
     const list = await fetchJsonWithFallback("/api/v3/ticker/price", 5000);
-    if (Array.isArray(list)) {
+    if (Array.isArray(list) && list.length > 0) {
       const map = new Map(list.map(x => [x.symbol, parseFloat(x.price)]));
       for (const sym of activeSymbols) {
         if (map.has(sym)) pushTick(sym, map.get(sym));
