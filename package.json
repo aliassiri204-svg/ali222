@@ -1,0 +1,7 @@
+{
+  "name": "whale-radar",
+  "version": "18.2.0",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=22" }
+}
